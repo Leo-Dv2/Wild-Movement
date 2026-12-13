@@ -1,0 +1,33 @@
+/* Identidad Wild Movement Training: naranja #FFA900 · negro #000 · beige #E2DFCF.
+   Fira Sans (títulos) · Livvic (texto) · Pathway Gothic One (solo logotipo). Fuentes incluidas en local. */
+@font-face{font-family:"Fira Sans";font-weight:400;font-display:swap;src:url(../assets/fonts/fira-sans-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Fira Sans";font-weight:500;font-display:swap;src:url(../assets/fonts/fira-sans-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:"Fira Sans";font-weight:600;font-display:swap;src:url(../assets/fonts/fira-sans-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Fira Sans";font-weight:700;font-display:swap;src:url(../assets/fonts/fira-sans-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:Livvic;font-weight:400;font-display:swap;src:url(../assets/fonts/livvic-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:Livvic;font-weight:500;font-display:swap;src:url(../assets/fonts/livvic-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:Livvic;font-weight:600;font-display:swap;src:url(../assets/fonts/livvic-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:Livvic;font-weight:700;font-display:swap;src:url(../assets/fonts/livvic-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:"Pathway Gothic One";font-weight:400;font-display:swap;src:url(../assets/fonts/pathway-gothic-one-latin-400-normal.woff2) format("woff2")}
+
+:root{
+  --orange:#FFA900; --black:#000; --beige:#E2DFCF;
+  --bg:#F5F4EC; --surface:#FFFFFF; --sand:#E2DFCF; --line:#D6D2BF;
+  --ink:#000; --muted:#5E5C50;
+  --accent:#FFA900; --on-accent:#000; --accent-text:#7A4F00;
+  --danger:#B3261E; --ok:#1E6B35;
+  --chrome:#000; --chrome-ink:#F2F0E4; --chrome-muted:#A7A496;
+  --f-title:"Fira Sans",system-ui,sans-serif; --f-body:Livvic,system-ui,sans-serif; --f-logo:"Pathway Gothic One","Fira Sans",sans-serif;
+  --r-s:8px; --r-m:12px; --nav-w:248px;
+  color-scheme:light;
+}
+:root[data-theme=dark]{
+  --bg:#000; --surface:#161512; --sand:#2A2823; --line:#2E2C26; --ink:#F2F0E4; --muted:#A7A496;
+  --accent-text:#FFA900; --danger:#FF8A80; --ok:#7FD99A; color-scheme:dark;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme=light]){
+    --bg:#000; --surface:#161512; --sand:#2A2823; --line:#2E2C26; --ink:#F2F0E4; --muted:#A7A496;
+    --accent-text:#FFA900; --danger:#FF8A80; --ok:#7FD99A; color-scheme:dark;
+  }
+}
