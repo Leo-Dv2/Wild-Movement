@@ -28,7 +28,7 @@
 .exo-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:10px}
 .exo-head strong{font:600 1rem var(--f-title)}
 .exo-head .muted{font-size:.8rem;display:block}
-.fgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;align-items:end}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px;align-items:end}
 .fgrid label{display:flex;flex-direction:column;gap:3px;font-size:.74rem;color:var(--muted)}
 .stepper{display:flex;align-items:center;gap:2px}
 .stepper output{min-width:26px;text-align:center;font-weight:700;color:var(--ink);font-size:1rem}
@@ -54,8 +54,12 @@ details.loads summary{cursor:pointer;font-size:.85rem;font-weight:600;color:var(
 .exlist button{text-align:left;padding:10px 12px;border:1.5px solid var(--line);border-radius:var(--r-s);background:var(--surface);cursor:pointer;min-height:44px}
 .exlist button:hover{background:var(--sand)}
 dialog .stack{min-width:min(78vw,380px)}
-@media (max-width:420px){.fgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
 
 /* El valor escrito usa el color de texto, no el gris de la etiqueta */
 .fgrid input,.blockrow input,.loadgrid input,.field input,.field select,.field textarea,.exo input[type=text],.sess-name,.wk-nav select{color:var(--ink)}
 ::placeholder{color:var(--muted);opacity:.75}
+
+.scale-sel{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:.82rem;color:var(--muted);margin-bottom:6px}
+.scale-sel select{padding:6px 8px;border:1.5px solid var(--line);border-radius:var(--r-s);background:var(--surface);color:var(--ink);min-height:38px}
+details.loads .hint{margin:2px 0 6px}

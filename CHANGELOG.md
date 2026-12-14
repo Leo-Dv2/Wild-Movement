@@ -1,5 +1,15 @@
 # Registro de cambios
 
+## 0.3.1 — Ajustes de la Fase 3 (2026-12-14)
+**Añadido**
+- Carga objetivo lineal: nuevo campo «Carga (kg)» por ejercicio. Al cambiar la carga de una serie se copia a las siguientes que tenían su mismo valor; cambiar solo una marca una excepción, que se respeta al modificar la general. Las series nuevas heredan la carga general.
+- Escala de intensidad por sesión: cada sesión puede usar RPE, RIR o heredar la del programa. Al cambiar, los objetivos se convierten (RPE = 10 − RIR; «7-8» pasa a «2-3») previa confirmación; lo no numérico («fallo») se deja tal cual. La escala se copia al aplicar la sesión a otras semanas.
+- 8 pruebas nuevas (36 en total).
+
+**Modelo de datos**: `sessions` admite un campo opcional `intensityScale`. Compatible con los datos anteriores, sin migración.
+
+**Pendiente (Fase 4)**: gestión de la biblioteca (editar, fusionar, archivar y eliminar ejercicios), objetivos de volumen editables y músculos secundarios.
+
 ## 0.3.0 — Fase 3: sistema de programación (2026-12-14)
 **Añadido**
 - Programas: crear (en blanco o con estructura Full Body, Torso-Pierna, Push-Pull-Legs, Empuje-Tirón-Pierna o personalizada), duplicar, renombrar, archivar/reactivar, eliminar (borrado lógico, con confirmación) y editar datos.

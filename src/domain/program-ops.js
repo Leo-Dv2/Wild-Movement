@@ -43,7 +43,7 @@ export function cloneSessions(sessionNodes, { programId, weekId, userId, now, id
   const base = () => ({ ownerId: userId, createdAt: now, updatedAt: now, deletedAt: null });
   const out = { sessions: [], prescribedExercises: [], prescribedSets: [] };
   for (const s of sessionNodes) {
-    const ns = { ...base(), id: idGen(), programId, weekId, name: s.name, order: s.order };
+    const ns = { ...base(), id: idGen(), programId, weekId, name: s.name, order: s.order, intensityScale: s.intensityScale ?? null };
     out.sessions.push(ns);
     for (const pe of s.exercises) {
       const npe = {

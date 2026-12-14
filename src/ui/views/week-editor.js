@@ -1,9 +1,10 @@
-import { h, confirmDialog } from '../dom.js';
+import { h, confirmDialog, toast } from '../dom.js';
 import { act } from '../actions.js';
 import { pickWeeks, pickExercise } from '../dialogs.js';
 import { editorFor } from '../program-actions.js';
 import { muscleLabel } from '../../domain/muscles.js';
 import { weekStartDate } from '../../domain/schedule.js';
+import { convertIntensityText } from '../../domain/intensity.js';
 
 const openLoads = new Set(); // detalles de cargas abiertos, para que no se cierren al repintar
 
@@ -39,13 +40,31 @@ export async function weekEditorView(ctx, programId, weekNumber) {
       if (sel) run(() => ed.copyWeekTo(programId, weekNumber, sel), 'Semana copiada.');
     } }, 'Copiar semana a…'));
 
+  const changeScale = async (s, scale) => {
+    const oldEff = s.intensityScale ?? p.intensityScale, newEff = scale ?? p.intensityScale;
+    const hasTargets = s.exercises.some((e) => e.targetRpe || e.sets.some((x) => x.targetRpe));
+    if (oldEff !== newEff && hasTargets) {
+      const sample = s.exercises.find((e) => e.targetRpe && convertIntensityText(e.targetRpe));
+      const ok = await confirmDialog({ title: `Cambiar «${s.name}» a ${newEff}`, confirmLabel: 'Convertir objetivos',
+        body: h('div', { class: 'stack' },
+          h('p', {}, `RPE y RIR se relacionan (RPE = 10 − RIR). Los objetivos de esta sesión se convertirán${sample ? `; por ejemplo, ${sample.targetRpe} ${oldEff} pasa a ${convertIntensityText(sample.targetRpe)} ${newEff}` : ''}.`),
+          h('p', { class: 'hint' }, 'Los que no sean un número o un rango (por ejemplo «fallo») se dejan tal cual para que los revises.')) });
+      if (!ok) { await ctx.rerender(); return; } // restaura el selector
+    }
+    run(async () => {
+      const r = await ed.setSessionScale(s.id, scale);
+      toast(`«${s.name}» usa ${r.scale}.${r.converted ? ` ${r.converted} objetivo(s) convertido(s).` : ''}${r.skipped ? ` ${r.skipped} sin convertir: revísalos.` : ''}`);
+    });
+  };
+
   const field = (label, value, onChange, opts = {}) => h('label', {}, label,
     h('input', { type: 'text', inputmode: opts.mode ?? 'numeric', value: value ?? '', placeholder: opts.ph ?? '', 'aria-label': opts.aria ?? label, onchange: (e) => onChange(e.target.value) }));
 
-  const exerciseCard = (e, i, n) => {
+  const exerciseCard = (e, i, n, scale) => {
     const name = e.exercise?.name ?? 'Ejercicio';
     const loads = h('details', { class: 'loads', open: openLoads.has(e.id) ? true : null, ontoggle: (ev) => { ev.target.open ? openLoads.add(e.id) : openLoads.delete(e.id); } },
       h('summary', {}, 'Cargas objetivo por serie (kg)'),
+      h('p', { class: 'hint' }, 'Al cambiar una serie, se copia a las siguientes que tenían el mismo valor. Cambia solo una para marcar una excepción.'),
       h('div', { class: 'loadgrid' }, e.sets.map((s) => field(`Serie ${s.order}`, s.targetLoadKg ?? '', (v) => run(() => ed.updateSet(s.id, { targetLoadKg: v })), { mode: 'decimal', aria: `Carga objetivo serie ${s.order} de ${name}` }))));
     return h('div', { class: 'exo' },
       h('div', { class: 'exo-head' }, h('div', {}, h('strong', {}, name), h('span', { class: 'muted' }, muscleLabel(e.exercise?.primaryMuscle) || 'Sin músculo asignado')),
@@ -60,7 +79,8 @@ export async function weekEditorView(ctx, programId, weekNumber) {
       h('div', { class: 'fgrid' },
         field('Reps mín.', e.repMin, (v) => run(() => ed.updateExercise(e.id, { repMin: v })), { aria: `Repeticiones mínimas de ${name}` }),
         field('Reps máx.', e.repMax, (v) => run(() => ed.updateExercise(e.id, { repMax: v })), { aria: `Repeticiones máximas de ${name}` }),
-        field(`${p.intensityScale} obj.`, e.targetRpe, (v) => run(() => ed.updateExercise(e.id, { targetRpe: v })), { mode: 'decimal', ph: '7-8', aria: `${p.intensityScale} objetivo de ${name}` }),
+        field(`${scale} obj.`, e.targetRpe, (v) => run(() => ed.updateExercise(e.id, { targetRpe: v })), { mode: 'decimal', ph: scale === 'RIR' ? '2-3' : '7-8', aria: `${scale} objetivo de ${name}` }),
+        field('Carga (kg)', e.sets[0]?.targetLoadKg, (v) => e.sets[0] && run(() => ed.updateSet(e.sets[0].id, { targetLoadKg: v })), { mode: 'decimal', ph: '—', aria: `Carga objetivo de ${name}` }),
         h('div', {}, h('span', { class: 'muted', style: 'font-size:.74rem;display:block;margin-bottom:3px' }, 'Series'),
           h('div', { class: 'stepper' },
             h('button', { class: 'btn sm', type: 'button', disabled: e.sets.length <= 1, 'aria-label': `Menos series de ${name}`, onclick: () => run(() => ed.setSetCount(e.id, e.sets.length - 1)) }, '−'),
@@ -70,12 +90,18 @@ export async function weekEditorView(ctx, programId, weekNumber) {
       h('div', { class: 'notes-in' }, h('input', { type: 'text', value: e.notes ?? '', placeholder: 'Notas del ejercicio', 'aria-label': `Notas de ${name}`, onchange: (ev) => run(() => ed.updateExercise(e.id, { notes: ev.target.value })) })));
   };
 
-  const sessionCard = (s, i, n) => h('section', { class: 'card sess' },
+  const sessionCard = (s, i, n) => {
+    const scale = s.intensityScale ?? p.intensityScale;
+    const scaleSel = h('select', { 'aria-label': `Escala de intensidad de ${s.name}`, onchange: (ev) => changeScale(s, ev.target.value || null) },
+      h('option', { value: '', selected: !s.intensityScale }, `Heredar del programa (${p.intensityScale})`),
+      ['RPE', 'RIR'].map((v) => h('option', { value: v, selected: s.intensityScale === v }, v)));
+    return h('section', { class: 'card sess' },
     h('div', { class: 'sess-top' },
       h('input', { class: 'sess-name', type: 'text', value: s.name, 'aria-label': 'Nombre de la sesión', onchange: (ev) => run(() => ed.renameSession(s.id, ev.target.value)) }),
       h('button', { class: 'btn sm icon', type: 'button', disabled: i === 0, 'aria-label': `Subir ${s.name}`, onclick: () => run(() => ed.moveSession(s.id, -1)) }, '↑'),
       h('button', { class: 'btn sm icon', type: 'button', disabled: i === n - 1, 'aria-label': `Bajar ${s.name}`, onclick: () => run(() => ed.moveSession(s.id, 1)) }, '↓')),
-    s.exercises.map((e, j) => exerciseCard(e, j, s.exercises.length)),
+    h('label', { class: 'scale-sel' }, 'Escala de intensidad', scaleSel),
+    s.exercises.map((e, j) => exerciseCard(e, j, s.exercises.length, scale)),
     h('div', { class: 'actions' },
       h('button', { class: 'btn sm primary', type: 'button', onclick: async () => {
         const r = await pickExercise(ctx.repo); if (r) run(() => ed.addExercise(s.id, r), 'Ejercicio añadido.');
@@ -90,6 +116,7 @@ export async function weekEditorView(ctx, programId, weekNumber) {
           body: h('p', {}, `Se eliminará la sesión de la semana ${weekNumber} con sus ejercicios. Los entrenos ya registrados se conservan.`) });
         if (ok) run(() => ed.deleteSession(s.id), 'Sesión eliminada.');
       } }, 'Eliminar sesión')));
+  };
 
   const sessions = week.sessions.length
     ? h('div', { class: 'stack' }, week.sessions.map((s, i) => sessionCard(s, i, week.sessions.length)))

@@ -4,6 +4,7 @@
 import { newId, nowIso } from '../shared/ids.js';
 import { AppError } from '../shared/errors.js';
 import { exerciseKey, toNumber } from '../domain/exercise.js';
+import { convertIntensityText } from '../domain/intensity.js';
 import { MUSCLE_IDS } from '../domain/muscles.js';
 
 import {
@@ -349,22 +350,64 @@ export class ProgramEditor {
     if (n === sets.length) return;
     const t = nowIso(); const puts = { prescribedSets: [] };
     if (n > sets.length) {
-      const tpl = sets.at(-1) ?? pe;
-      for (let k = sets.length + 1; k <= n; k++) puts.prescribedSets.push({ ...this._base(t), id: newId(), programId: pe.programId, prescribedExerciseId: peId, order: k, repMin: tpl.repMin ?? null, repMax: tpl.repMax ?? null, targetRpe: tpl.targetRpe ?? null, targetLoadKg: null });
+      const tpl = sets.at(-1) ?? pe; const general = sets[0]?.targetLoadKg ?? null; // carga general = la de la primera serie
+      for (let k = sets.length + 1; k <= n; k++) puts.prescribedSets.push({ ...this._base(t), id: newId(), programId: pe.programId, prescribedExerciseId: peId, order: k, repMin: tpl.repMin ?? null, repMax: tpl.repMax ?? null, targetRpe: tpl.targetRpe ?? null, targetLoadKg: general });
     } else puts.prescribedSets = sets.slice(n).map((s) => this._del(s, t));
     await this._commit(pe.programId, { op: 'exercise.sets', label: `Semana ${wn}: «${name}» a ${n} series` }, puts);
   }
 
+  /** Edita una serie. Si cambia la carga, se copia a las series siguientes que tenían el mismo valor que esta antes. */
   async updateSet(setId, patch) {
     const st = await this.repo.get('prescribedSets', setId); if (!st) throw new AppError('NOT_FOUND', 'La serie ya no existe.');
-    const { name, wn } = await this._pe(st.prescribedExerciseId); const next = { ...st };
+    const { name, wn } = await this._pe(st.prescribedExerciseId); const next = { ...st }; const t = nowIso();
     if ('targetLoadKg' in patch) next.targetLoadKg = optNum(patch.targetLoadKg, 0, 1000, 'La carga');
     if ('repMin' in patch) next.repMin = optNum(patch.repMin, 1, 100, 'Las repeticiones');
     if ('repMax' in patch) next.repMax = optNum(patch.repMax, 1, 100, 'Las repeticiones');
     if ('targetRpe' in patch) next.targetRpe = String(patch.targetRpe ?? '').trim() || null;
     if (next.repMin != null && next.repMax != null && next.repMin > next.repMax) fail('Las repeticiones mínimas no pueden superar a las máximas.');
-    next.updatedAt = nowIso();
-    await this._commit(st.programId, { op: 'set.update', label: `Semana ${wn}: «${name}» serie ${st.order} editada` }, { prescribedSets: [next] });
+    next.updatedAt = t;
+    const sets = [next];
+    if ('targetLoadKg' in patch && (next.targetLoadKg ?? null) !== (st.targetLoadKg ?? null)) {
+      const later = (await this.repo.list('prescribedSets', { where: { prescribedExerciseId: st.prescribedExerciseId } }))
+        .filter((x) => x.order > st.order && (x.targetLoadKg ?? null) === (st.targetLoadKg ?? null));
+      for (const l of later) sets.push({ ...l, targetLoadKg: next.targetLoadKg, updatedAt: t });
+    }
+    const extra = sets.length - 1;
+    const label = 'targetLoadKg' in patch
+      ? `Semana ${wn}: «${name}» carga objetivo de la serie ${st.order}${extra ? ` y ${extra} siguiente${extra > 1 ? 's' : ''}` : ''}`
+      : `Semana ${wn}: «${name}» serie ${st.order} editada`;
+    await this._commit(st.programId, { op: 'set.update', label }, { prescribedSets: sets });
+  }
+
+  /** Escala de intensidad de una sesión: 'RPE', 'RIR' o null (hereda la del programa). Convierte los objetivos si la escala efectiva cambia. */
+  async setSessionScale(sessionId, scale) {
+    if (scale !== null && !['RPE', 'RIR'].includes(scale)) fail('Escala no válida.');
+    const s = await this._session(sessionId);
+    const program = await this.repo.get('programs', s.programId);
+    if ((s.intensityScale ?? null) === scale) return { converted: 0, skipped: 0, scale: scale ?? program.intensityScale };
+    const oldEff = s.intensityScale ?? program.intensityScale, newEff = scale ?? program.intensityScale;
+    const t = nowIso(); const puts = { sessions: [{ ...s, intensityScale: scale, updatedAt: t }] };
+    let converted = 0, skipped = 0;
+    if (oldEff !== newEff) {
+      const pes = (await this.repo.list('prescribedExercises', { where: { programId: s.programId } })).filter((p) => p.sessionId === s.id);
+      const ids = new Set(pes.map((p) => p.id));
+      const sets = (await this.repo.list('prescribedSets', { where: { programId: s.programId } })).filter((x) => ids.has(x.prescribedExerciseId));
+      puts.prescribedExercises = []; puts.prescribedSets = [];
+      for (const pe of pes) {
+        if (pe.targetRpe == null) continue;
+        const c = convertIntensityText(pe.targetRpe);
+        if (c == null) { skipped++; continue; }
+        converted++; puts.prescribedExercises.push({ ...pe, targetRpe: c, updatedAt: t });
+      }
+      for (const st of sets) {
+        const c = st.targetRpe == null ? null : convertIntensityText(st.targetRpe);
+        if (c != null) puts.prescribedSets.push({ ...st, targetRpe: c, updatedAt: t });
+      }
+    }
+    const wn = await this._weekNumber(s.programId, s.weekId);
+    const label = `Semana ${wn}: «${s.name}» ${scale ? `usa ${scale}` : `usa la escala del programa (${newEff})`}${converted ? ' (objetivos convertidos)' : ''}`;
+    await this._commit(s.programId, { op: 'session.scale', label }, puts);
+    return { converted, skipped, scale: newEff };
   }
 
   async moveExercise(peId, dir) {

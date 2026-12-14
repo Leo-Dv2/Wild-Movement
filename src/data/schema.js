@@ -40,7 +40,7 @@ export const STORES = {
     refs: { programId: 'programs', blockId: 'blocks' }, indexes: ['programId'],
   },
   sessions: {
-    fields: { programId: 'id', weekId: 'id', name: 'string', order: 'number' },
+    fields: { programId: 'id', weekId: 'id', name: 'string', order: 'number', intensityScale: SCALES + '?' },
     refs: { programId: 'programs', weekId: 'weeks' }, indexes: ['programId', 'weekId'],
   },
   prescribedExercises: {

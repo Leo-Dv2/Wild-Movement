@@ -206,3 +206,84 @@ test('volumen planificado por músculo', async () => {
   assert.equal(vol[0].byMuscle.pectoral, 6); assert.equal(vol[1].total, 0);
   assert.equal(volumeStatus(6, 'pectoral'), 'low'); assert.equal(volumeStatus(12, 'pectoral'), 'ok'); assert.equal(volumeStatus(25, 'pectoral'), 'high');
 });
+
+// ---------- v0.3.1: carga lineal y escala por sesión ----------
+async function withExercise(ed) {
+  const id = await demo(ed);
+  const s = week((await ed.loadTree(id)), 1).sessions[0];
+  await ed.addExercise(s.id, { name: 'Press banca', muscle: 'pectoral' });
+  const get = async () => week(await ed.loadTree(id), 1).sessions[0].exercises[0];
+  return { id, s, get };
+}
+const loads = (pe) => pe.sets.map((x) => x.targetLoadKg);
+
+test('carga lineal: la carga de una serie se copia a las siguientes que tenían su mismo valor', async () => {
+  const { ed } = await setup(); const { get } = await withExercise(ed);
+  let pe = await get();
+  await ed.updateSet(pe.sets[0].id, { targetLoadKg: '80' });
+  assert.deepEqual(loads(await get()), [80, 80, 80]);
+  await ed.updateSet(pe.sets[2].id, { targetLoadKg: '75' });                 // excepción en la última serie
+  assert.deepEqual(loads(await get()), [80, 80, 75]);
+  await ed.updateSet(pe.sets[0].id, { targetLoadKg: '82,5' });               // cambia la general: la excepción se respeta
+  assert.deepEqual(loads(await get()), [82.5, 82.5, 75]);
+  await ed.updateSet(pe.sets[1].id, { targetLoadKg: '85' });                 // una serie intermedia solo afecta a las siguientes iguales
+  assert.deepEqual(loads(await get()), [82.5, 85, 75]);
+  await ed.updateSet(pe.sets[0].id, { targetLoadKg: '' });                   // vaciar también se propaga
+  assert.deepEqual(loads(await get()), [null, 85, 75]);
+  await assert.rejects(() => ed.updateSet(pe.sets[0].id, { targetLoadKg: '-5' }), { code: 'VALIDATION' });
+});
+
+test('carga lineal: las series nuevas heredan la carga general', async () => {
+  const { ed } = await setup(); const { get } = await withExercise(ed);
+  let pe = await get();
+  await ed.updateSet(pe.sets[0].id, { targetLoadKg: '60' });
+  await ed.updateSet(pe.sets[2].id, { targetLoadKg: '50' });
+  await ed.setSetCount(pe.id, 5);
+  assert.deepEqual(loads(await get()), [60, 60, 50, 60, 60]);
+});
+
+test('carga lineal: se conserva al copiar la semana', async () => {
+  const { ed, } = await setup(); const { id, get } = await withExercise(ed);
+  const pe = await get(); await ed.updateSet(pe.sets[0].id, { targetLoadKg: '70' });
+  await ed.copyWeekTo(id, 1, [2]);
+  assert.deepEqual(loads(week(await ed.loadTree(id), 2).sessions[0].exercises[0]), [70, 70, 70]);
+});
+
+test('escala por sesión: convierte objetivos, hereda del programa y se copia a otras semanas', async () => {
+  const { ed } = await setup(); const { id, s, get } = await withExercise(ed);
+  const pe = await get();
+  await ed.updateExercise(pe.id, { targetRpe: '7-8' });
+  let r = await ed.setSessionScale(s.id, 'RIR');
+  assert.deepEqual([r.converted, r.skipped, r.scale], [1, 0, 'RIR']);
+  pe.sets = (await get()).sets;
+  assert.equal((await get()).targetRpe, '2-3');
+  assert.ok((await get()).sets.every((x) => x.targetRpe === '2-3'));
+  assert.equal(week(await ed.loadTree(id), 1).sessions[0].intensityScale, 'RIR');
+  assert.equal(week(await ed.loadTree(id), 2).sessions[0].intensityScale ?? null, null);      // otras semanas no cambian
+  await ed.applySessionToWeeks(s.id, [2]);
+  assert.equal(week(await ed.loadTree(id), 2).sessions[0].intensityScale, 'RIR');             // se copia con la sesión
+  r = await ed.setSessionScale(s.id, null);                                                   // vuelve a heredar (RPE del programa)
+  assert.deepEqual([r.converted, r.scale], [1, 'RPE']);
+  assert.equal((await get()).targetRpe, '7-8');
+  r = await ed.setSessionScale(s.id, 'RPE');                                                  // explícita pero igual a la efectiva: sin conversión
+  assert.equal(r.converted, 0); assert.equal((await get()).targetRpe, '7-8');
+  await assert.rejects(() => ed.setSessionScale(s.id, 'XYZ'), { code: 'VALIDATION' });
+});
+
+test('escala por sesión: lo no convertible se deja tal cual y se avisa', async () => {
+  const { ed } = await setup(); const { s, get } = await withExercise(ed);
+  const pe = await get(); await ed.updateExercise(pe.id, { targetRpe: 'fallo' });
+  const r = await ed.setSessionScale(s.id, 'RIR');
+  assert.deepEqual([r.converted, r.skipped], [0, 1]);
+  assert.equal((await get()).targetRpe, 'fallo');
+});
+
+test('escala por sesión: queda en el historial y no toca los registros', async () => {
+  const { repo, user, ed } = await setup();
+  await runLegacyImport(repo, JSON.stringify(legacySample), user.id);
+  const [prog] = await repo.list('programs'); const before = await repo.list('setLogs');
+  const s = week(await ed.loadTree(prog.id), 1).sessions[0];
+  await ed.setSessionScale(s.id, 'RIR');
+  assert.deepEqual(await repo.list('setLogs'), before);
+  assert.match((await ed.history(prog.id))[0].changes.at(-1).label, /usa RIR/);
+});
