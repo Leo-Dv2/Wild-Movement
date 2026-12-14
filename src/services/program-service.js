@@ -1,6 +1,6 @@
 import { currentWeek } from '../domain/schedule.js';
 
-/** Resumen de programas para Inicio y Programas (solo lectura en la Fase 2). */
+/** Resumen de programas y plantillas para Inicio y Programas. */
 export async function summarizePrograms(repo, today = new Date()) {
   const programs = await repo.list('programs');
   const rows = [];
@@ -12,7 +12,7 @@ export async function summarizePrograms(repo, today = new Date()) {
     ]);
     const week1 = weeks.find((w) => w.number === 1);
     rows.push({
-      id: p.id, name: p.name, status: p.status, durationWeeks: p.durationWeeks, startDate: p.startDate,
+      id: p.id, name: p.name, status: p.status, isTemplate: p.isTemplate, durationWeeks: p.durationWeeks, startDate: p.startDate,
       currentWeek: currentWeek(p.startDate, p.durationWeeks, today),
       sessionsPerWeek: week1 ? sessions.filter((s) => s.weekId === week1.id).length : 0,
       logs: logs.length, weeks: weeks.length,

@@ -11,11 +11,23 @@
 <link rel="apple-touch-icon" href="./icons/icon-192.png">
 <link rel="stylesheet" href="./src/styles/tokens.css">
 <link rel="stylesheet" href="./src/styles/base.css">
+<link rel="stylesheet" href="./src/styles/editor.css">
 </head>
 <body>
-<div id="app"></div>
+<div id="app"><p class="boot" role="status" style="font:16px system-ui,sans-serif;padding:24px;max-width:520px;margin:0 auto">Cargando…</p></div>
 <div id="toasts" aria-live="polite"></div>
 <noscript>Wild Movement Training necesita JavaScript para funcionar.</noscript>
+<script>
+/* Si la app no llega a arrancar (p. ej. faltan carpetas al publicarla), avisa en lugar de dejar la pantalla en blanco. */
+(function () {
+  function show() {
+    var b = document.querySelector('.boot');
+    if (b) b.innerHTML = '<strong>No se ha podido cargar la app.</strong><br>Si la acabas de publicar, comprueba que se han subido todas las carpetas (<code>src</code>, <code>icons</code>) además de <code>index.html</code>. Si no, recarga la página.';
+  }
+  setTimeout(show, 6000);
+  window.addEventListener('error', function (e) { if (e.target && /^(SCRIPT|LINK)$/.test(e.target.tagName || '')) show(); }, true);
+})();
+</script>
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>

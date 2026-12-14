@@ -7,7 +7,7 @@ Los datos se guardan en el dispositivo (IndexedDB). Funciona offline una vez car
 ```bash
 npm install          # solo para las pruebas (fake-indexeddb)
 npm run serve        # http://localhost:8080
-npm test             # 16 pruebas
+npm test             # 28 pruebas
 ```
 > No abras `index.html` con doble clic (`file://`): los módulos ES y el service worker requieren `http(s)`.
 
@@ -25,9 +25,9 @@ Los datos de cada dispositivo son locales: usa Ajustes → Descargar copia con r
 
 ## Estructura
 ```
-src/ui        interfaz (vistas, componentes, navegación)
-src/domain    reglas puras (músculos, rangos de reps, semanas, conversión del HTML antiguo)
-src/services  casos de uso (perfil, importación, copias, resumen de programas)
+src/ui        interfaz (vistas, diálogos, navegación)
+src/domain    reglas puras (músculos, rangos de reps, semanas, programación, conversión del HTML antiguo)
+src/services  casos de uso (perfil, importación, copias, edición de programas)
 src/data      esquema, repositorio (IndexedDB / memoria), migraciones
 src/auth      sesión local (NO es seguridad; la real llegará con Supabase)
 legacy/       HTML original, sin modificar

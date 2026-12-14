@@ -26,13 +26,13 @@ export function startApp(base) {
 
   let token = 0;
   async function render(moveFocus = true) {
-    const id = location.hash.replace(/^#\//, '') || 'inicio';
+    const [id, ...params] = (location.hash.replace(/^#\//, '') || 'inicio').split('/');
     const route = ROUTES.find((r) => r.id === id) ?? ROUTES[0];
     const mine = ++token;
     document.querySelectorAll('[data-route]').forEach((a) => (a.dataset.route === route.id ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
     document.title = `${route.label} · Wild Movement Training`;
     try {
-      const node = await route.view({ ...base, rerender: () => render(false) });
+      const node = await route.view({ ...base, params, rerender: () => render(false) });
       if (mine !== token) return; // llegó otra navegación mientras cargaba
       view.replaceChildren(node);
     } catch (e) {
