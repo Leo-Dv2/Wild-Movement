@@ -7,7 +7,7 @@ Los datos se guardan en el dispositivo (IndexedDB). Funciona offline una vez car
 ```bash
 npm install          # solo para las pruebas (fake-indexeddb)
 npm run serve        # http://localhost:8080
-npm test             # 36 pruebas
+npm test             # 45 pruebas
 ```
 > No abras `index.html` con doble clic (`file://`): los módulos ES y el service worker requieren `http(s)`.
 

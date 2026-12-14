@@ -1,5 +1,5 @@
 // Service worker generado por scripts/build-sw.mjs — no editar sw.js a mano: edita esta plantilla.
-const CACHE = 'wm-29d6b3a04a';
+const CACHE = 'wm-615d9866b7';
 const ASSETS = [
   "./",
   "./index.html",
@@ -25,18 +25,22 @@ const ASSETS = [
   "./src/data/migrations.js",
   "./src/data/repository.js",
   "./src/data/schema.js",
+  "./src/domain/catalog.js",
   "./src/domain/exercise.js",
   "./src/domain/intensity.js",
   "./src/domain/legacy-converter.js",
   "./src/domain/muscles.js",
   "./src/domain/program-ops.js",
   "./src/domain/schedule.js",
+  "./src/domain/similarity.js",
   "./src/main.js",
   "./src/services/backup-service.js",
+  "./src/services/exercise-library-service.js",
   "./src/services/legacy-import-service.js",
   "./src/services/profile-service.js",
   "./src/services/program-editor-service.js",
   "./src/services/program-service.js",
+  "./src/services/volume-settings-service.js",
   "./src/shared/errors.js",
   "./src/shared/ids.js",
   "./src/styles/base.css",
@@ -52,6 +56,7 @@ const ASSETS = [
   "./src/ui/program-actions.js",
   "./src/ui/theme.js",
   "./src/ui/views/home.js",
+  "./src/ui/views/library.js",
   "./src/ui/views/placeholder.js",
   "./src/ui/views/program-detail.js",
   "./src/ui/views/programs.js",

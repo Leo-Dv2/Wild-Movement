@@ -11,7 +11,7 @@ const SCALES = 'enum:RPE,RIR';
 
 export const STORES = {
   users: { fields: { displayName: 'string', roles: 'array' }, refs: {}, indexes: [] },
-  coachProfiles: { fields: { userId: 'id', displayName: 'string?' }, refs: { userId: 'users' }, indexes: ['userId'] },
+  coachProfiles: { fields: { userId: 'id', displayName: 'string?', volumeTargets: 'object?', secondaryWeight: 'number?' }, refs: { userId: 'users' }, indexes: ['userId'] },
   athleteProfiles: { fields: { userId: 'id', displayName: 'string?' }, refs: { userId: 'users' }, indexes: ['userId'] },
   coachAthleteLinks: {
     fields: { coachId: 'id', athleteId: 'id', status: 'enum:pending,active,revoked', self: 'boolean?' },
@@ -21,8 +21,9 @@ export const STORES = {
     fields: {
       name: 'string', nameKey: 'string', primaryMuscle: 'string?', secondaryMuscles: 'array?',
       movementPattern: 'string?', equipment: 'string?', type: 'string?', notes: 'string?', videoUrl: 'string?', isCustom: 'boolean',
+      archivedAt: 'iso?', mergedIntoId: 'id?',
     },
-    refs: {}, indexes: ['nameKey'],
+    refs: { mergedIntoId: 'exercises' }, indexes: ['nameKey'],
   },
   programs: {
     fields: {

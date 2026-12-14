@@ -2,6 +2,7 @@ import { h, confirmDialog, toast } from '../dom.js';
 import { act } from '../actions.js';
 import { pickWeeks, pickExercise } from '../dialogs.js';
 import { editorFor } from '../program-actions.js';
+import { ExerciseLibrary } from '../../services/exercise-library-service.js';
 import { muscleLabel } from '../../domain/muscles.js';
 import { weekStartDate } from '../../domain/schedule.js';
 import { convertIntensityText } from '../../domain/intensity.js';
@@ -104,7 +105,7 @@ export async function weekEditorView(ctx, programId, weekNumber) {
     s.exercises.map((e, j) => exerciseCard(e, j, s.exercises.length, scale)),
     h('div', { class: 'actions' },
       h('button', { class: 'btn sm primary', type: 'button', onclick: async () => {
-        const r = await pickExercise(ctx.repo); if (r) run(() => ed.addExercise(s.id, r), 'Ejercicio añadido.');
+        const r = await pickExercise(await new ExerciseLibrary(ctx.repo, ctx.session.userId).pickerList()); if (r) run(() => ed.addExercise(s.id, r), 'Ejercicio añadido.');
       } }, '+ Ejercicio'),
       h('button', { class: 'btn sm', type: 'button', onclick: async () => {
         const sel = await pickWeeks({ title: `Aplicar «${s.name}» a otras semanas`, total, current: weekNumber, logs, confirmLabel: 'Aplicar',

@@ -63,3 +63,16 @@ dialog .stack{min-width:min(78vw,380px)}
 .scale-sel{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:.82rem;color:var(--muted);margin-bottom:6px}
 .scale-sel select{padding:6px 8px;border:1.5px solid var(--line);border-radius:var(--r-s);background:var(--surface);color:var(--ink);min-height:38px}
 details.loads .hint{margin:2px 0 6px}
+
+/* Biblioteca y objetivos de volumen */
+dialog{max-height:90dvh;overflow:auto}
+.lib-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end;margin:16px 0 6px}
+.lib-filters input[type=search]{grid-column:1/-1;padding:10px 12px;border:1.5px solid var(--line);border-radius:var(--r-s);background:var(--surface);color:var(--ink);width:100%}
+.lib-sel{display:flex;flex-direction:column;gap:3px;font-size:.78rem;color:var(--muted)}
+.lib-sel select{padding:9px 10px;border:1.5px solid var(--line);border-radius:var(--r-s);background:var(--surface);color:var(--ink);min-height:42px}
+.lib-card.archived{opacity:.7}
+.lib-card h3{font:600 1.05rem var(--f-title)}
+.pair{padding:8px 0;border-top:1px solid var(--line)}
+details.card>summary{cursor:pointer}
+.targets{display:grid;grid-template-columns:1fr 64px 64px;gap:8px;align-items:center;margin-top:14px}
+.targets input{padding:8px;border:1.5px solid var(--line);border-radius:var(--r-s);background:var(--surface);color:var(--ink);width:100%;text-align:center}

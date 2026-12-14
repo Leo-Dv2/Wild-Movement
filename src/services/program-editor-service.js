@@ -55,8 +55,8 @@ export class ProgramEditor {
     return (await this.repo.list('workoutLogs', { where: { programId } })).some((l) => l.revision === revision);
   }
 
-  /** Guarda `puts` + la entrada de historial en una única operación atómica. */
-  async _commit(programId, change, puts = {}) {
+  /** Construye `puts` + la entrada de historial del programa (sin escribir). */
+  async _buildCommit(programId, change, puts = {}) {
     const t = nowIso();
     const program = (puts.programs ?? []).find((p) => p.id === programId) ?? (await this.repo.get('programs', programId));
     const revs = (await this.repo.list('programRevisions', { where: { programId } })).sort((a, b) => a.revision - b.revision);
@@ -70,11 +70,33 @@ export class ProgramEditor {
     } else {
       rev = { ...this._base(t), id: newId(), programId, revision: (last?.revision ?? 0) + 1, summary: change.label, changes: [entry], authorId: this.userId };
     }
-    await this.repo.insertRecords({
+    return {
       ...puts,
       programs: [{ ...program, updatedAt: t }, ...(puts.programs ?? []).filter((p) => p.id !== programId)],
       programRevisions: [rev],
-    });
+    };
+  }
+
+  /** Guarda `puts` + la entrada de historial en una única operación atómica. */
+  async _commit(programId, change, puts = {}) {
+    await this.repo.insertRecords(await this._buildCommit(programId, change, puts));
+  }
+
+  /** Prepara (sin escribir) la sustitución de un ejercicio por otro en todos los programas, con su revisión en cada uno. */
+  async planReplaceExercise(fromEx, toEx) {
+    const t = nowIso();
+    const rows = (await this.repo.list('prescribedExercises')).filter((p) => p.exerciseId === fromEx.id);
+    const byProgram = new Map();
+    for (const r of rows) { if (!byProgram.has(r.programId)) byProgram.set(r.programId, []); byProgram.get(r.programId).push(r); }
+    let out = {}; let programs = 0;
+    for (const [programId, list] of byProgram) {
+      const moved = list.map((r) => ({ ...r, exerciseId: toEx.id, updatedAt: t }));
+      if (await this.repo.get('programs', programId)) {
+        programs++;
+        out = this._concat(out, await this._buildCommit(programId, { op: 'exercise.merge', label: `«${fromEx.name}» unido a «${toEx.name}» (${list.length} ejercicio${list.length > 1 ? 's' : ''})` }, { prescribedExercises: moved }));
+      } else out = this._concat(out, { prescribedExercises: moved });
+    }
+    return { puts: out, programs, exercises: rows.length };
   }
 
   _concat(...parts) {
@@ -305,6 +327,7 @@ export class ProgramEditor {
       name = String(name ?? '').trim(); if (!name) fail('Elige un ejercicio o escribe su nombre.');
       const key = exerciseKey(name);
       ex = (await this.repo.list('exercises', { where: { nameKey: key } }))[0];
+      if (ex?.archivedAt) { ex = { ...ex, archivedAt: null, updatedAt: t }; puts.exercises = [ex]; }
       if (!ex) {
         if (muscle && !MUSCLE_IDS.includes(muscle)) fail('Músculo no válido.');
         ex = { ...this._base(t), id: newId(), name, nameKey: key, primaryMuscle: muscle || null, secondaryMuscles: [], isCustom: true };

@@ -1,4 +1,7 @@
 import { h, toast, confirmDialog, downloadText, readFile } from '../dom.js';
+import { act } from '../actions.js';
+import { MUSCLES } from '../../domain/muscles.js';
+import { VolumeSettings, SECONDARY_OPTIONS } from '../../services/volume-settings-service.js';
 import { STORE_NAMES } from '../../data/schema.js';
 import {
   createBackup, backupFileName, parseBackup, restoreBackup, hasUndoSnapshot, undoLastRestore,
@@ -19,6 +22,24 @@ export async function settingsView(ctx) {
   const themeSel = h('select', { id: 'theme', onchange: (e) => setTheme(e.target.value) },
     [['auto', 'Automático (según tu dispositivo)'], ['light', 'Claro'], ['dark', 'Oscuro']]
       .map(([v, t]) => h('option', { value: v, selected: v === getTheme() }, t)));
+
+  // ---- Objetivos de volumen ----
+  const vs = new VolumeSettings(repo, session.userId); const vset = await vs.get();
+  const rowsIn = MUSCLES.map((m) => ({ m, lo: h('input', { type: 'text', inputmode: 'numeric', value: String(vset.targets[m.id][0]), 'aria-label': `${m.label}: mínimo` }),
+    hi: h('input', { type: 'text', inputmode: 'numeric', value: String(vset.targets[m.id][1]), 'aria-label': `${m.label}: máximo` }) }));
+  const volumeCard = h('section', { class: 'card' }, h('h2', {}, 'Objetivos de volumen'),
+    h('p', { class: 'hint' }, 'Series semanales por músculo que usa el semáforo de la pestaña Volumen. Son valores orientativos: ajústalos a tu criterio.'),
+    h('div', { class: 'field', style: 'margin-top:12px' }, h('label', { for: 'sec-w' }, 'Series de músculos secundarios'),
+      h('select', { id: 'sec-w', onchange: (e) => act(ctx, () => vs.setSecondaryWeight(e.target.value), 'Criterio guardado.') },
+        SECONDARY_OPTIONS.map(([v, t]) => h('option', { value: String(v), selected: v === vset.secondaryWeight }, t)))),
+    h('div', { class: 'targets' }, h('span', { class: 'hint' }, 'Músculo'), h('span', { class: 'hint' }, 'Mín.'), h('span', { class: 'hint' }, 'Máx.'),
+      rowsIn.map(({ m, lo, hi }) => [h('span', {}, m.label), lo, hi])),
+    h('div', { class: 'row', style: 'margin-top:12px' },
+      h('button', { class: 'btn primary', type: 'button', onclick: () => act(ctx, () => vs.setTargets(Object.fromEntries(rowsIn.map(({ m, lo, hi }) => [m.id, [parseInt(lo.value, 10), parseInt(hi.value, 10)]]))), 'Objetivos guardados.') }, 'Guardar objetivos'),
+      h('button', { class: 'btn', type: 'button', onclick: async () => {
+        const ok = await confirmDialog({ title: 'Restaurar objetivos', confirmLabel: 'Restaurar', body: h('p', {}, 'Los objetivos de todos los músculos volverán a los valores por defecto.') });
+        if (ok) act(ctx, () => vs.resetTargets(), 'Valores por defecto restaurados.');
+      } }, 'Restaurar por defecto')));
 
   // ---- Copia de seguridad ----
   const backupMsg = h('div', { 'aria-live': 'polite' });
@@ -85,6 +106,7 @@ export async function settingsView(ctx) {
     h('div', { class: 'stack' },
       h('section', { class: 'card' }, h('h2', {}, 'Apariencia'),
         h('div', { class: 'field' }, h('label', { for: 'theme' }, 'Tema'), themeSel)),
+      volumeCard,
       h('section', { class: 'card' }, h('h2', {}, 'Copia de seguridad'),
         h('p', { class: 'hint' }, 'Tus datos viven solo en este dispositivo. Descarga una copia con regularidad.'),
         h('div', { class: 'row', style: 'margin-top:12px' }, exportBtn,

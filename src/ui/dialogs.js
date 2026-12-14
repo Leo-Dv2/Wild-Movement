@@ -1,5 +1,7 @@
 import { h } from './dom.js';
-import { MUSCLES } from '../domain/muscles.js';
+import { MUSCLES, muscleLabel } from '../domain/muscles.js';
+import { exerciseKey } from '../domain/exercise.js';
+import { findSimilar } from '../domain/similarity.js';
 
 function openDialog(title, build) {
   return new Promise((resolve) => {
@@ -12,23 +14,33 @@ function openDialog(title, build) {
   });
 }
 
-/** Formulario en diálogo. Devuelve los valores (texto) o null si se cancela. */
-export function formDialog({ title, intro, fields, submitLabel = 'Guardar' }) {
+/** Formulario en diálogo. Tipos: text, number, date, select, textarea, checks. Devuelve los valores o null si se cancela.
+ *  `validate(valores)` puede devolver un texto de error para mostrarlo sin cerrar el diálogo. */
+export function formDialog({ title, intro, fields, submitLabel = 'Guardar', validate }) {
   return openDialog(title, (dlg, close) => {
-    const controls = {}; const wraps = {};
+    const getters = {}; const wraps = {};
     const form = h('form', { class: 'stack', novalidate: true });
     if (intro) form.append(h('p', { class: 'hint' }, intro));
     for (const f of fields) {
-      const id = `f-${f.name}`;
-      const ctl = f.type === 'select'
-        ? h('select', { id }, f.options.map(([v, t]) => h('option', { value: v, selected: String(v) === String(f.value) }, t)))
-        : f.type === 'textarea' ? h('textarea', { id, rows: 3 }, f.value ?? '')
-          : h('input', { id, type: f.type ?? 'text', value: f.value ?? '', min: f.min, max: f.max, inputmode: f.inputmode, autocomplete: 'off' });
-      controls[f.name] = ctl;
+      const id = `f-${f.name}`; let ctl;
+      if (f.type === 'checks') {
+        const boxes = f.options.map(([v, t]) => {
+          const cb = h('input', { type: 'checkbox', value: String(v), checked: (f.value ?? []).includes(v) ? true : null });
+          return { cb, node: h('label', { class: 'check' }, cb, h('span', {}, t)) };
+        });
+        ctl = h('div', { class: 'checks', id, role: 'group', 'aria-label': f.label }, boxes.map((b) => b.node));
+        getters[f.name] = () => boxes.filter((b) => b.cb.checked).map((b) => b.cb.value);
+      } else {
+        ctl = f.type === 'select'
+          ? h('select', { id }, f.options.map(([v, t]) => h('option', { value: v, selected: String(v) === String(f.value) }, t)))
+          : f.type === 'textarea' ? h('textarea', { id, rows: 3 }, f.value ?? '')
+            : h('input', { id, type: f.type ?? 'text', value: f.value ?? '', min: f.min, max: f.max, inputmode: f.inputmode, autocomplete: 'off' });
+        getters[f.name] = () => ctl.value;
+      }
       wraps[f.name] = h('div', { class: 'field' }, h('label', { for: id }, f.label), ctl, f.hint ? h('p', { class: 'hint' }, f.hint) : null);
       form.append(wraps[f.name]);
     }
-    const values = () => Object.fromEntries(fields.map((f) => [f.name, controls[f.name].value]));
+    const values = () => Object.fromEntries(fields.map((f) => [f.name, getters[f.name]()]));
     const refresh = () => { const v = values(); for (const f of fields) if (f.when) wraps[f.name].hidden = !f.when(v); };
     form.addEventListener('input', refresh); form.addEventListener('change', refresh); refresh();
     const err = h('div', { class: 'msg err', role: 'alert', hidden: true });
@@ -38,12 +50,12 @@ export function formDialog({ title, intro, fields, submitLabel = 'Guardar' }) {
     form.addEventListener('submit', (e) => {
       e.preventDefault();
       const v = values();
-      const msg = fields.reduce((m, f) => m || (f.required && !String(v[f.name]).trim() && (!f.when || f.when(v)) ? `Falta: ${f.label}.` : ''), '');
+      const msg = fields.reduce((m, f) => m || (f.required && !String(v[f.name]).trim() && (!f.when || f.when(v)) ? `Falta: ${f.label}.` : ''), '') || validate?.(v) || '';
       if (msg) { err.textContent = msg; err.hidden = false; return; }
       close(v);
     });
     dlg.append(form);
-    setTimeout(() => form.querySelector('input,select,textarea')?.focus(), 0);
+    setTimeout(() => form.querySelector('input:not([type=checkbox]),select,textarea')?.focus(), 0);
   });
 }
 
@@ -73,26 +85,34 @@ export function pickWeeks({ title, intro, total, current, logs = new Map(), conf
   });
 }
 
-/** Elegir un ejercicio existente o crear uno nuevo. Devuelve {exerciseId} | {name, muscle} | null. */
-export async function pickExercise(repo) {
-  const all = (await repo.list('exercises')).sort((a, b) => a.name.localeCompare(b.name, 'es'));
+/** Elegir un ejercicio existente o crear uno nuevo. `exercises`: lista de la biblioteca (no archivados).
+ *  Devuelve {exerciseId} | {name, muscle} | null. Avisa si el nombre escrito se parece a uno existente. */
+export function pickExercise(exercises) {
   return openDialog('Añadir ejercicio', (dlg, close) => {
     const q = h('input', { type: 'text', id: 'ex-q', placeholder: 'Buscar o escribir el nombre', autocomplete: 'off' });
-    const list = h('div', { class: 'exlist' });
-    const muscle = h('select', { id: 'ex-m' }, h('option', { value: '' }, 'Músculo (opcional)'), MUSCLES.map((m) => h('option', { value: m.id }, m.label)));
+    const muscle = h('select', { id: 'ex-m' }, h('option', { value: '' }, 'Todos los músculos'), MUSCLES.map((m) => h('option', { value: m.id }, m.label)));
+    const list = h('div', { class: 'exlist' }); const hints = h('div', { class: 'stack' }); const create = h('button', { class: 'btn primary', type: 'button' });
     const draw = () => {
-      const t = q.value.trim().toLowerCase();
-      const rows = all.filter((e) => !t || e.name.toLowerCase().includes(t)).slice(0, 40);
-      list.replaceChildren(...(rows.length ? rows.map((e) => h('button', { type: 'button', onclick: () => close({ exerciseId: e.id }) }, e.name))
-        : [h('p', { class: 'hint' }, all.length ? 'Ningún ejercicio coincide. Puedes crearlo abajo.' : 'Aún no tienes ejercicios. Créalo abajo.')]));
+      const t = q.value.trim(), tl = t.toLowerCase(), key = exerciseKey(t), m = muscle.value;
+      const rows = exercises.filter((e) => (!tl || e.name.toLowerCase().includes(tl) || (key && e.nameKey.includes(key))) && (!m || e.primaryMuscle === m || (e.secondaryMuscles ?? []).includes(m))).slice(0, 40);
+      list.replaceChildren(...(rows.length ? rows.map((e) => h('button', { type: 'button', onclick: () => close({ exerciseId: e.id }) },
+        h('strong', {}, e.name), e.primaryMuscle ? h('span', { class: 'muted', style: 'display:block;font-size:.78rem' }, muscleLabel(e.primaryMuscle)) : null))
+        : [h('p', { class: 'hint' }, exercises.length ? 'Ningún ejercicio coincide.' : 'Tu biblioteca está vacía. Crea el primero abajo.')]));
+      const exact = t && exercises.some((e) => e.nameKey === key);
+      const similar = t && !exact ? findSimilar(t, exercises) : [];
+      hints.replaceChildren(...(similar.length ? [h('div', { class: 'msg' }, '¿Quisiste decir ',
+        similar.map((e, i) => [i ? ' o ' : '', h('button', { class: 'btn sm', type: 'button', onclick: () => close({ exerciseId: e.id }) }, e.name)]), '?')] : []));
+      create.hidden = !t || exact; create.textContent = t ? `Crear «${t}» y añadir` : '';
     };
-    q.addEventListener('input', draw); draw();
+    create.onclick = () => { if (q.value.trim()) close({ name: q.value.trim(), muscle: muscle.value }); };
+    q.addEventListener('input', draw); muscle.addEventListener('change', draw); draw();
     dlg.append(h('div', { class: 'stack' },
-      h('div', { class: 'field' }, h('label', { for: 'ex-q' }, 'Ejercicio'), q), list,
-      h('div', { class: 'field' }, h('label', { for: 'ex-m' }, 'Si es nuevo, ¿qué músculo trabaja?'), muscle),
-      h('div', { class: 'row', style: 'justify-content:flex-end' },
-        h('button', { class: 'btn', type: 'button', onclick: () => dlg.close() }, 'Cancelar'),
-        h('button', { class: 'btn primary', type: 'button', onclick: () => { if (q.value.trim()) close({ name: q.value.trim(), muscle: muscle.value }); else q.focus(); } }, 'Crear y añadir'))));
+      h('div', { class: 'field' }, h('label', { for: 'ex-q' }, 'Ejercicio'), q),
+      h('div', { class: 'field' }, h('label', { for: 'ex-m' }, 'Músculo'), muscle, h('p', { class: 'hint' }, 'Filtra la lista y se asigna al ejercicio si lo creas nuevo.')),
+      list, hints,
+      h('div', { class: 'row', style: 'justify-content:space-between' },
+        h('a', { href: '#/biblioteca', onclick: () => close(null) }, 'Gestionar biblioteca'),
+        h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: () => dlg.close() }, 'Cancelar'), create))));
     setTimeout(() => q.focus(), 0);
   });
 }

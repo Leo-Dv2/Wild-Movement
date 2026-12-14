@@ -22,7 +22,8 @@ async function programListView(ctx) {
   const programs = rows.filter((r) => !r.isTemplate), templates = rows.filter((r) => r.isTemplate);
   const head = h('header', { class: 'page-head' }, h('h1', {}, 'Programas'),
     h('p', {}, 'Diseña tus planificaciones por bloques, semanas y sesiones.'),
-    h('div', { class: 'actions', style: 'margin-top:8px' }, h('button', { class: 'btn primary', type: 'button', onclick: async () => go(await A.newProgram(ctx)) }, 'Nuevo programa')));
+    h('div', { class: 'actions', style: 'margin-top:8px' }, h('button', { class: 'btn primary', type: 'button', onclick: async () => go(await A.newProgram(ctx)) }, 'Nuevo programa'),
+      h('a', { class: 'btn', href: '#/biblioteca' }, 'Biblioteca de ejercicios')));
 
   const programCard = (p) => h('section', { class: `card ${p.status === 'active' ? 'active' : ''}` },
     h('div', { class: 'card-head' }, h('h2', {}, p.name), h('span', { class: `badge ${p.status === 'active' ? 'on' : ''}` }, STATUS[p.status])),

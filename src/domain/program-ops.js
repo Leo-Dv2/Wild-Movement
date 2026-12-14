@@ -80,22 +80,29 @@ export function cloneProgramTree(tree, { program, userId, now, idGen = newId }) 
   return out;
 }
 
-/** Series planificadas por músculo principal y semana. */
-export function plannedVolume(tree) {
+export const DEFAULT_SECONDARY_WEIGHT = 0.5;
+const r2 = (n) => Math.round(n * 100) / 100;
+
+/** Series planificadas por músculo y semana. Las series de músculos secundarios cuentan `secondaryWeight` (0, 0.5 o 1). */
+export function plannedVolume(tree, { secondaryWeight = DEFAULT_SECONDARY_WEIGHT } = {}) {
   return tree.weeks.map((w) => {
     const byMuscle = {};
     let total = 0;
     for (const s of w.sessions) for (const e of s.exercises) {
       const n = e.sets.length; total += n;
       const m = e.exercise?.primaryMuscle;
-      if (m) byMuscle[m] = (byMuscle[m] ?? 0) + n;
+      if (m) byMuscle[m] = r2((byMuscle[m] ?? 0) + n);
+      if (secondaryWeight > 0) {
+        for (const sm of e.exercise?.secondaryMuscles ?? []) if (sm !== m) byMuscle[sm] = r2((byMuscle[sm] ?? 0) + n * secondaryWeight);
+      }
     }
     return { number: w.number, byMuscle, total };
   });
 }
 
-export function volumeStatus(n, muscleId) {
-  const t = MUSCLES.find((m) => m.id === muscleId)?.target;
+/** 'low' | 'ok' | 'high' según el objetivo del músculo. `targets`: {muscleId: [min, max]} (por defecto, los de MUSCLES). */
+export function volumeStatus(n, muscleId, targets) {
+  const t = targets?.[muscleId] ?? MUSCLES.find((m) => m.id === muscleId)?.target;
   if (!n || !t) return '';
   return n < t[0] ? 'low' : n > t[1] ? 'high' : 'ok';
 }

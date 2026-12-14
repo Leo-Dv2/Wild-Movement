@@ -1,5 +1,21 @@
 # Registro de cambios
 
+## 0.4.0 — Fase 4: biblioteca de ejercicios (2026-12-14)
+**Añadido**
+- Pantalla **Biblioteca de ejercicios** (desde Programas y desde el selector de ejercicios): búsqueda, filtros por músculo, equipamiento y patrón, y uso de cada ejercicio (programas y series registradas).
+- Ficha completa: nombre, músculo principal, músculos secundarios, patrón de movimiento, equipamiento, tipo, observaciones y enlace de vídeo opcional (solo http/https).
+- **Editar** (corrige erratas en todos los programas a la vez; los entrenos registrados conservan el nombre de su día), **archivar/restaurar**, **unir** duplicados y **eliminar** (solo si no se usa; si se usa, hay que archivar o unir).
+- La unión es atómica: sustituye el ejercicio en los programas con su anotación en el historial de cada uno y **no reescribe los registros realizados** (el ejercicio origen queda con una marca «unido a…»).
+- Detección de **posibles duplicados** por nombres parecidos, y aviso «¿Quisiste decir…?» al añadir ejercicios al programa.
+- **Pack inicial opcional** de 52 ejercicios clasificados (botón «Añadir ejercicios básicos»); no duplica los existentes.
+- **Objetivos de volumen editables** por músculo y criterio para los **músculos secundarios** (no contar / medio / completo), en Ajustes. Se guardan en el perfil de entrenador (incluidos en las copias de seguridad).
+- La pestaña Volumen usa esos objetivos y cuenta los secundarios según el criterio elegido.
+- 17 pruebas nuevas (45 en total).
+
+**Modelo de datos**: solo campos opcionales nuevos (`exercises.archivedAt`, `exercises.mergedIntoId`, `coachProfiles.volumeTargets`, `coachProfiles.secondaryWeight`). Compatible con los datos anteriores, sin migración.
+
+**Pendiente**: Fase 5 (registro de entrenos y progresión híbrida).
+
 ## 0.3.1 — Ajustes de la Fase 3 (2026-12-14)
 **Añadido**
 - Carga objetivo lineal: nuevo campo «Carga (kg)» por ejercicio. Al cambiar la carga de una serie se copia a las siguientes que tenían su mismo valor; cambiar solo una marca una excepción, que se respeta al modificar la general. Las series nuevas heredan la carga general.

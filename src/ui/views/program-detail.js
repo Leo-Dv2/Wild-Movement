@@ -5,6 +5,7 @@ import * as A from '../program-actions.js';
 import { MUSCLES } from '../../domain/muscles.js';
 import { plannedVolume, volumeStatus, blocksError } from '../../domain/program-ops.js';
 import { currentWeek } from '../../domain/schedule.js';
+import { VolumeSettings } from '../../services/volume-settings-service.js';
 
 const SECTIONS = [['semanas', 'Semanas'], ['bloques', 'Bloques'], ['volumen', 'Volumen'], ['historial', 'Historial']];
 const lastSection = new Map();
@@ -19,6 +20,7 @@ export async function programDetailView(ctx, programId) {
   const p = tree.program;
   const section = lastSection.get(programId) ?? 'semanas';
   const logs = await ed.logsPerWeek(programId);
+  const vset = await new VolumeSettings(ctx.repo, ctx.session.userId).get();
   const cw = p.isTemplate ? null : currentWeek(p.startDate, p.durationWeeks);
   const counts = (w) => `${w.sessions.length} ses · ${w.sessions.reduce((a, s) => a + s.exercises.length, 0)} ej`;
 
@@ -90,17 +92,21 @@ export async function programDetailView(ctx, programId) {
   };
 
   // ----- Volumen -----
+  const num = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(1).replace('.', ','));
   const volumeSection = () => {
-    const vol = plannedVolume(tree);
+    const vol = plannedVolume(tree, { secondaryWeight: vset.secondaryWeight });
     const used = MUSCLES.filter((m) => vol.some((w) => w.byMuscle[m.id]));
     if (!used.length) return h('div', { class: 'empty' }, h('h2', {}, 'Aún no hay series planificadas'), h('p', {}, 'Añade ejercicios con su músculo en el editor de semana y aquí verás el volumen por músculo.'));
     const table = h('table', { class: 'vol' },
       h('thead', {}, h('tr', {}, h('th', {}, 'Músculo'), h('th', {}, 'Obj.'), vol.map((w) => h('th', {}, `S${w.number}`)))),
-      h('tbody', {}, used.map((m) => h('tr', {}, h('td', {}, m.label), h('td', { class: 'muted' }, `${m.target[0]}–${m.target[1]}`),
-        vol.map((w) => h('td', { class: volumeStatus(w.byMuscle[m.id], m.id) }, w.byMuscle[m.id] ? String(w.byMuscle[m.id]) : '')))),
+      h('tbody', {}, used.map((m) => h('tr', {}, h('td', {}, m.label), h('td', { class: 'muted' }, `${vset.targets[m.id][0]}–${vset.targets[m.id][1]}`),
+        vol.map((w) => h('td', { class: volumeStatus(w.byMuscle[m.id], m.id, vset.targets) }, w.byMuscle[m.id] ? num(w.byMuscle[m.id]) : '')))),
       h('tr', {}, h('td', {}, h('strong', {}, 'Total')), h('td', {}), vol.map((w) => h('td', {}, h('strong', {}, w.total ? String(w.total) : ''))))));
+    const w = vset.secondaryWeight;
     return h('div', { class: 'stack' }, h('div', { class: 'scroll-x' }, table),
-      h('p', { class: 'hint' }, 'Naranja: dentro del objetivo · gris: por debajo · negro: por encima. Se cuentan las series de cada ejercicio en su músculo principal.'));
+      h('p', { class: 'hint' }, 'Naranja: dentro del objetivo · gris: por debajo · negro: por encima.'),
+      h('p', { class: 'hint' }, w === 0 ? 'Solo cuentan las series del músculo principal de cada ejercicio.' : `Cada serie cuenta 1 en el músculo principal y ${w === 1 ? '1' : '0,5'} en cada secundario. `,
+        h('a', { href: '#/ajustes' }, 'Cambiar objetivos y criterio en Ajustes')));
   };
 
   // ----- Historial -----
