@@ -412,7 +412,8 @@ export class ProgramEditor {
     const t = nowIso(); const puts = { sessions: [{ ...s, intensityScale: scale, updatedAt: t }] };
     let converted = 0, skipped = 0;
     if (oldEff !== newEff) {
-      const pes = (await this.repo.list('prescribedExercises', { where: { programId: s.programId } })).filter((p) => p.sessionId === s.id);
+      // Los ejercicios con escala propia no cambian de escala efectiva: no se tocan
+      const pes = (await this.repo.list('prescribedExercises', { where: { programId: s.programId } })).filter((p) => p.sessionId === s.id && !p.intensityScale);
       const ids = new Set(pes.map((p) => p.id));
       const sets = (await this.repo.list('prescribedSets', { where: { programId: s.programId } })).filter((x) => ids.has(x.prescribedExerciseId));
       puts.prescribedExercises = []; puts.prescribedSets = [];
@@ -430,6 +431,31 @@ export class ProgramEditor {
     const wn = await this._weekNumber(s.programId, s.weekId);
     const label = `Semana ${wn}: «${s.name}» ${scale ? `usa ${scale}` : `usa la escala del programa (${newEff})`}${converted ? ' (objetivos convertidos)' : ''}`;
     await this._commit(s.programId, { op: 'session.scale', label }, puts);
+    return { converted, skipped, scale: newEff };
+  }
+
+  /** Escala de un ejercicio: 'RPE', 'RIR' o null (hereda la de su sesión/programa). Convierte su objetivo si la escala efectiva cambia. */
+  async setExerciseScale(peId, scale) {
+    if (scale !== null && !['RPE', 'RIR'].includes(scale)) fail('Escala no válida.');
+    const { pe, name, session, wn } = await this._pe(peId);
+    const program = await this.repo.get('programs', pe.programId);
+    const base = session.intensityScale ?? program.intensityScale;
+    if ((pe.intensityScale ?? null) === scale) return { converted: 0, skipped: 0, scale: scale ?? base };
+    const oldEff = pe.intensityScale ?? base, newEff = scale ?? base;
+    const t = nowIso(); const next = { ...pe, intensityScale: scale, updatedAt: t }; const sets = [];
+    let converted = 0, skipped = 0;
+    if (oldEff !== newEff) {
+      if (pe.targetRpe != null) {
+        const c = convertIntensityText(pe.targetRpe);
+        if (c == null) skipped++; else { converted++; next.targetRpe = c; }
+      }
+      for (const st of await this.repo.list('prescribedSets', { where: { prescribedExerciseId: peId } })) {
+        const c = st.targetRpe == null ? null : convertIntensityText(st.targetRpe);
+        if (c != null) sets.push({ ...st, targetRpe: c, updatedAt: t });
+      }
+    }
+    const label = `Semana ${wn}: «${name}» ${scale ? `usa ${scale}` : `usa la escala de su sesión (${newEff})`}${converted ? ' (objetivo convertido)' : ''}`;
+    await this._commit(pe.programId, { op: 'exercise.scale', label }, { prescribedExercises: [next], prescribedSets: sets });
     return { converted, skipped, scale: newEff };
   }
 

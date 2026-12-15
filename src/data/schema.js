@@ -47,7 +47,7 @@ export const STORES = {
   prescribedExercises: {
     fields: {
       programId: 'id', sessionId: 'id', exerciseId: 'id', order: 'number',
-      repMin: 'number?', repMax: 'number?', targetRpe: 'string?', notes: 'string?',
+      repMin: 'number?', repMax: 'number?', targetRpe: 'string?', notes: 'string?', intensityScale: SCALES + '?',
     },
     refs: { programId: 'programs', sessionId: 'sessions', exerciseId: 'exercises' }, indexes: ['programId', 'sessionId'],
   },

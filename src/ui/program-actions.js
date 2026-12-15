@@ -18,7 +18,7 @@ export async function newProgram(ctx) {
       { name: 'sessionCount', label: 'Sesiones por semana', type: 'number', value: '3', min: 1, max: 7, inputmode: 'numeric', when: (x) => x.structure === 'custom' },
       { name: 'durationWeeks', label: 'Semanas', type: 'number', value: '8', min: 1, max: 52, inputmode: 'numeric' },
       { name: 'startDate', label: 'Inicio', type: 'date', value: today() },
-      { name: 'intensityScale', label: 'Escala de intensidad', type: 'select', value: 'RPE', options: [['RPE', 'RPE'], ['RIR', 'RIR']] },
+      { name: 'intensityScale', label: 'Escala de esfuerzo por defecto', type: 'select', value: 'RPE', options: [['RPE', 'RPE'], ['RIR', 'RIR']] },
     ],
   });
   if (!v) return null;

@@ -49,6 +49,7 @@ export function cloneSessions(sessionNodes, { programId, weekId, userId, now, id
       const npe = {
         ...base(), id: idGen(), programId, sessionId: ns.id, exerciseId: pe.exerciseId, order: pe.order,
         repMin: pe.repMin ?? null, repMax: pe.repMax ?? null, targetRpe: pe.targetRpe ?? null, notes: pe.notes ?? null,
+        intensityScale: pe.intensityScale ?? null,
       };
       out.prescribedExercises.push(npe);
       for (const st of pe.sets) {

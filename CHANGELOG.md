@@ -1,5 +1,18 @@
 # Registro de cambios
 
+## 0.4.1 — Patrones, equipamiento y escala por ejercicio (2026-12-15)
+**Cambiado**
+- **Patrones de movimiento**: Tracción horizontal, Tracción vertical, Empuje horizontal, Empuje vertical, Bisagra de cadera, Triple flexo-extensión, Aislamiento y Otro. Adaptación de los ejercicios existentes: sentadilla y zancada → Triple flexo-extensión; core → Otro; el resto conserva su categoría (solo cambian los nombres «Tirón» → «Tracción» y «Bisagra» → «Bisagra de cadera»).
+- **Equipamiento**: «Máquina» y «Polea» se unen en **«Máquina / polea»**.
+- La corrección de los ejercicios existentes se hace sola al abrir la app (una sola operación atómica, idempotente; no duplica ni pierde ejercicios, conserva el resto de la ficha y no toca programas ni registros). Las copias de seguridad antiguas se adaptan al importarlas. Los valores desconocidos pasan a «Otro».
+- El campo de escala del programa pasa a llamarse «Escala de esfuerzo por defecto».
+
+**Añadido**
+- **Escala RIR/RPE por ejercicio**: cada ejercicio puede heredar la de su sesión/programa o usar la suya. Prioridad: ejercicio > sesión > programa. Al cambiarla se convierte el objetivo de ese ejercicio (RPE = 10 − RIR) previa confirmación; lo no numérico se deja tal cual. El cambio de escala de una sesión ya no afecta a los ejercicios con escala propia. Las copias, plantillas y duplicados conservan la escala de cada ejercicio.
+- 9 pruebas nuevas (54 en total).
+
+**Modelo de datos**: campo opcional `prescribedExercises.intensityScale`. Sin cambio de versión del esquema ni migración de base de datos.
+
 ## 0.4.0 — Fase 4: biblioteca de ejercicios (2026-12-14)
 **Añadido**
 - Pantalla **Biblioteca de ejercicios** (desde Programas y desde el selector de ejercicios): búsqueda, filtros por músculo, equipamiento y patrón, y uso de cada ejercicio (programas y series registradas).

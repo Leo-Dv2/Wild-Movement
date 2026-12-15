@@ -287,3 +287,63 @@ test('escala por sesión: queda en el historial y no toca los registros', async 
   assert.deepEqual(await repo.list('setLogs'), before);
   assert.match((await ed.history(prog.id))[0].changes.at(-1).label, /usa RIR/);
 });
+
+// ---------- v0.4.1: escala de esfuerzo por ejercicio ----------
+import { effectiveScale } from '../src/domain/intensity.js';
+
+async function twoExercises(ed) {
+  const id = await demo(ed); const s = week(await ed.loadTree(id), 1).sessions[0];
+  await ed.addExercise(s.id, { name: 'Press banca', muscle: 'pectoral' }); await ed.addExercise(s.id, { name: 'Crunch', muscle: 'abdomen' });
+  const get = async (n = 1) => week(await ed.loadTree(id), n).sessions[0].exercises;
+  const [a, b] = await get(); await ed.updateExercise(a.id, { targetRpe: '7-8' }); await ed.updateExercise(b.id, { targetRpe: '8' });
+  return { id, s, get };
+}
+
+test('escala por ejercicio: cambia solo ese ejercicio y convierte su objetivo', async () => {
+  const { ed } = await setup(); const { s, get } = await twoExercises(ed);
+  let [a, b] = await get();
+  const r = await ed.setExerciseScale(b.id, 'RIR');
+  assert.deepEqual([r.converted, r.skipped, r.scale], [1, 0, 'RIR']);
+  [a, b] = await get();
+  assert.equal(b.targetRpe, '2'); assert.ok(b.sets.every((x) => x.targetRpe === '2')); assert.equal(b.intensityScale, 'RIR');
+  assert.equal(a.targetRpe, '7-8'); assert.equal(a.intensityScale ?? null, null);                          // el otro ejercicio no cambia
+  assert.equal(effectiveScale(a, s, { intensityScale: 'RPE' }), 'RPE'); assert.equal(effectiveScale(b, s, { intensityScale: 'RPE' }), 'RIR');
+  const back = await ed.setExerciseScale(b.id, null);                                                       // heredar: vuelve a RPE y reconvierte
+  assert.deepEqual([back.converted, back.scale], [1, 'RPE']); assert.equal((await get())[1].targetRpe, '8');
+  assert.equal((await ed.setExerciseScale(b.id, null)).converted, 0);                                       // sin cambio: no hace nada
+  await assert.rejects(() => ed.setExerciseScale(b.id, 'XYZ'), { code: 'VALIDATION' });
+});
+
+test('escala por ejercicio: prioridad ejercicio > sesión > programa', async () => {
+  const { ed } = await setup(); const { s, get } = await twoExercises(ed);
+  const [a, b] = await get();
+  await ed.setExerciseScale(b.id, 'RPE');                                                                   // explícita (igual a la del programa)
+  await ed.setSessionScale(s.id, 'RIR');                                                                    // la sesión pasa a RIR
+  const [a2, b2] = await get();
+  assert.equal(a2.targetRpe, '2-3');                                                                        // hereda: se convierte
+  assert.equal(b2.targetRpe, '8'); assert.equal(b2.intensityScale, 'RPE');                                  // escala propia: no se toca
+  assert.equal(a2.intensityScale ?? null, null);
+});
+
+test('escala por ejercicio: no convertible se deja tal cual y las copias la conservan', async () => {
+  const { ed } = await setup(); const { id, get } = await twoExercises(ed);
+  let [a, b] = await get();
+  await ed.updateExercise(a.id, { targetRpe: 'fallo' });
+  const r = await ed.setExerciseScale(a.id, 'RIR'); assert.deepEqual([r.converted, r.skipped], [0, 1]);
+  assert.equal((await get())[0].targetRpe, 'fallo');
+  await ed.setExerciseScale(b.id, 'RIR');
+  await ed.copyWeekTo(id, 1, [2]);
+  const w2 = await get(2); assert.deepEqual(w2.map((x) => x.intensityScale), ['RIR', 'RIR']); assert.equal(w2[1].targetRpe, '2');
+  const dup = await ed.duplicateProgram(id, {});
+  assert.deepEqual(week(await ed.loadTree(dup), 1).sessions[0].exercises.map((x) => x.intensityScale), ['RIR', 'RIR']);
+  assert.match((await ed.history(id))[0].changes.map((c) => c.label).join('|'), /usa RIR/);
+});
+
+test('escala por ejercicio: no altera los registros históricos', async () => {
+  const { repo, user, ed } = await setup();
+  await runLegacyImport(repo, JSON.stringify(legacySample), user.id);
+  const p = (await repo.list('programs'))[0]; const before = { s: await repo.list('setLogs'), l: await repo.list('workoutLogs') };
+  const pe = week(await ed.loadTree(p.id), 1).sessions[0].exercises[0];
+  await ed.setExerciseScale(pe.id, 'RIR');
+  assert.deepEqual(await repo.list('setLogs'), before.s); assert.deepEqual(await repo.list('workoutLogs'), before.l);
+});

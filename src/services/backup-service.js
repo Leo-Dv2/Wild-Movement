@@ -1,6 +1,7 @@
 // Copias de seguridad: exportar, validar, importar y deshacer la última importación.
 import { SCHEMA_VERSION, STORE_NAMES, validateRecord, checkReferences } from '../data/schema.js';
 import { nowIso } from '../shared/ids.js';
+import { normalizeExercise } from '../domain/exercise-normalize.js';
 import { AppError } from '../shared/errors.js';
 
 const APP_TAG = 'wild-movement-training';
@@ -29,7 +30,8 @@ export function parseBackup(text) {
   const unknown = Object.keys(b.stores).filter((s) => !STORE_NAMES.includes(s));
   if (unknown.length) throw new AppError('BACKUP_STORES', 'La copia contiene secciones desconocidas.', unknown);
 
-  // Aquí irían las migraciones de copias antiguas (schemaVersion < SCHEMA_VERSION). Hoy solo existe la v1.
+  // Copias antiguas: se adaptan los patrones y equipamientos a las categorías actuales antes de validar.
+  if (Array.isArray(b.stores.exercises)) b.stores.exercises = b.stores.exercises.map((e) => (e && typeof e === 'object' ? normalizeExercise(e) ?? e : e));
   const errors = [];
   for (const s of STORE_NAMES) {
     const seen = new Set();

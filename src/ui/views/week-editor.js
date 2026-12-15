@@ -43,9 +43,10 @@ export async function weekEditorView(ctx, programId, weekNumber) {
 
   const changeScale = async (s, scale) => {
     const oldEff = s.intensityScale ?? p.intensityScale, newEff = scale ?? p.intensityScale;
-    const hasTargets = s.exercises.some((e) => e.targetRpe || e.sets.some((x) => x.targetRpe));
+    const inheriting = s.exercises.filter((e) => !e.intensityScale); // los de escala propia no cambian
+    const hasTargets = inheriting.some((e) => e.targetRpe || e.sets.some((x) => x.targetRpe));
     if (oldEff !== newEff && hasTargets) {
-      const sample = s.exercises.find((e) => e.targetRpe && convertIntensityText(e.targetRpe));
+      const sample = inheriting.find((e) => e.targetRpe && convertIntensityText(e.targetRpe));
       const ok = await confirmDialog({ title: `Cambiar «${s.name}» a ${newEff}`, confirmLabel: 'Convertir objetivos',
         body: h('div', { class: 'stack' },
           h('p', {}, `RPE y RIR se relacionan (RPE = 10 − RIR). Los objetivos de esta sesión se convertirán${sample ? `; por ejemplo, ${sample.targetRpe} ${oldEff} pasa a ${convertIntensityText(sample.targetRpe)} ${newEff}` : ''}.`),
@@ -58,11 +59,28 @@ export async function weekEditorView(ctx, programId, weekNumber) {
     });
   };
 
+  const changeExerciseScale = async (e, scale, sessionScale, name) => {
+    const oldEff = e.intensityScale ?? sessionScale, newEff = scale ?? sessionScale;
+    if (oldEff !== newEff && (e.targetRpe || e.sets.some((x) => x.targetRpe))) {
+      const conv = e.targetRpe ? convertIntensityText(e.targetRpe) : null;
+      const ok = await confirmDialog({ title: `Cambiar «${name}» a ${newEff}`, confirmLabel: 'Convertir objetivo',
+        body: h('div', { class: 'stack' },
+          h('p', {}, `RPE y RIR se relacionan (RPE = 10 − RIR). El objetivo de este ejercicio se convertirá${conv ? `: ${e.targetRpe} ${oldEff} pasa a ${conv} ${newEff}` : ''}.`),
+          h('p', { class: 'hint' }, 'Si no es un número o un rango (por ejemplo «fallo») se deja tal cual para que lo revises.')) });
+      if (!ok) { await ctx.rerender(); return; } // restaura el selector
+    }
+    run(async () => {
+      const r = await ed.setExerciseScale(e.id, scale);
+      toast(`«${name}» usa ${r.scale}.${r.converted ? ' Objetivo convertido.' : ''}${r.skipped ? ' Objetivo sin convertir: revísalo.' : ''}`);
+    });
+  };
+
   const field = (label, value, onChange, opts = {}) => h('label', {}, label,
     h('input', { type: 'text', inputmode: opts.mode ?? 'numeric', value: value ?? '', placeholder: opts.ph ?? '', 'aria-label': opts.aria ?? label, onchange: (e) => onChange(e.target.value) }));
 
-  const exerciseCard = (e, i, n, scale) => {
+  const exerciseCard = (e, i, n, sessionScale) => {
     const name = e.exercise?.name ?? 'Ejercicio';
+    const scale = e.intensityScale ?? sessionScale; // escala propia > sesión > programa
     const loads = h('details', { class: 'loads', open: openLoads.has(e.id) ? true : null, ontoggle: (ev) => { ev.target.open ? openLoads.add(e.id) : openLoads.delete(e.id); } },
       h('summary', {}, 'Cargas objetivo por serie (kg)'),
       h('p', { class: 'hint' }, 'Al cambiar una serie, se copia a las siguientes que tenían el mismo valor. Cambia solo una para marcar una excepción.'),
@@ -82,6 +100,9 @@ export async function weekEditorView(ctx, programId, weekNumber) {
         field('Reps máx.', e.repMax, (v) => run(() => ed.updateExercise(e.id, { repMax: v })), { aria: `Repeticiones máximas de ${name}` }),
         field(`${scale} obj.`, e.targetRpe, (v) => run(() => ed.updateExercise(e.id, { targetRpe: v })), { mode: 'decimal', ph: scale === 'RIR' ? '2-3' : '7-8', aria: `${scale} objetivo de ${name}` }),
         field('Carga (kg)', e.sets[0]?.targetLoadKg, (v) => e.sets[0] && run(() => ed.updateSet(e.sets[0].id, { targetLoadKg: v })), { mode: 'decimal', ph: '—', aria: `Carga objetivo de ${name}` }),
+        h('label', {}, 'Escala', h('select', { 'aria-label': `Escala de esfuerzo de ${name}`, onchange: (ev) => changeExerciseScale(e, ev.target.value || null, sessionScale, name) },
+          h('option', { value: '', selected: !e.intensityScale }, `Heredar (${sessionScale})`),
+          ['RPE', 'RIR'].map((v) => h('option', { value: v, selected: e.intensityScale === v }, v)))),
         h('div', {}, h('span', { class: 'muted', style: 'font-size:.74rem;display:block;margin-bottom:3px' }, 'Series'),
           h('div', { class: 'stepper' },
             h('button', { class: 'btn sm', type: 'button', disabled: e.sets.length <= 1, 'aria-label': `Menos series de ${name}`, onclick: () => run(() => ed.setSetCount(e.id, e.sets.length - 1)) }, '−'),

@@ -76,3 +76,5 @@ dialog{max-height:90dvh;overflow:auto}
 details.card>summary{cursor:pointer}
 .targets{display:grid;grid-template-columns:1fr 64px 64px;gap:8px;align-items:center;margin-top:14px}
 .targets input{padding:8px;border:1.5px solid var(--line);border-radius:var(--r-s);background:var(--surface);color:var(--ink);width:100%;text-align:center}
+
+.fgrid select{padding:9px 10px;border:1.5px solid var(--line);border-radius:var(--r-s);background:var(--surface);color:var(--ink);width:100%;min-height:42px}

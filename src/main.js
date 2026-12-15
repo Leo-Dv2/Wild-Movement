@@ -1,5 +1,6 @@
 import { openRepository } from './data/index.js';
 import { createLocalSession } from './auth/session.js';
+import { normalizeLibrary } from './services/normalize-service.js';
 import { applyTheme } from './ui/theme.js';
 import { startApp } from './ui/app.js';
 import { h, toast } from './ui/dom.js';
@@ -9,6 +10,10 @@ applyTheme();
 async function boot() {
   const repo = await openRepository();
   const session = await createLocalSession(repo);
+  try {
+    const n = await normalizeLibrary(repo);
+    if (n) toast(`Biblioteca actualizada a las nuevas categorías (${n} ejercicio${n > 1 ? 's' : ''}).`);
+  } catch (e) { console.warn('No se pudo actualizar la biblioteca', e); }
   navigator.storage?.persist?.().catch(() => {}); // pide que el navegador no borre los datos locales
   startApp({ repo, session });
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {

@@ -10,3 +10,6 @@ export function convertIntensityText(text) {
   const fmt = (n) => { const s = String(Math.round(n * 100) / 100); return comma ? s.replace('.', ',') : s; };
   return nums.map((n) => 10 - n).sort((a, b) => a - b).map(fmt).join('-');
 }
+
+/** Escala efectiva de un ejercicio: la suya, si no la de su sesión, si no la del programa. */
+export const effectiveScale = (exercise, session, program) => exercise?.intensityScale ?? session?.intensityScale ?? program.intensityScale;
