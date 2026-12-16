@@ -1,5 +1,5 @@
 // Service worker generado por scripts/build-sw.mjs — no editar sw.js a mano: edita esta plantilla.
-const CACHE = 'wm-7f6be18a0c';
+const CACHE = 'wm-f3ccdf4f9b';
 const ASSETS = [
   "./",
   "./index.html",
@@ -34,6 +34,7 @@ const ASSETS = [
   "./src/domain/program-ops.js",
   "./src/domain/schedule.js",
   "./src/domain/similarity.js",
+  "./src/domain/workout.js",
   "./src/main.js",
   "./src/services/backup-service.js",
   "./src/services/exercise-library-service.js",
@@ -43,6 +44,7 @@ const ASSETS = [
   "./src/services/program-editor-service.js",
   "./src/services/program-service.js",
   "./src/services/volume-settings-service.js",
+  "./src/services/workout-service.js",
   "./src/shared/errors.js",
   "./src/shared/ids.js",
   "./src/styles/base.css",
@@ -63,7 +65,9 @@ const ASSETS = [
   "./src/ui/views/program-detail.js",
   "./src/ui/views/programs.js",
   "./src/ui/views/settings.js",
+  "./src/ui/views/train.js",
   "./src/ui/views/week-editor.js",
+  "./src/ui/views/workout.js",
   "./src/version.js"
 ];
 

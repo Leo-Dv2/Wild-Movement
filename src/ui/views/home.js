@@ -1,8 +1,11 @@
 import { h } from '../dom.js';
 import { chevronMeter } from '../chevrons.js';
 import { summarizePrograms } from '../../services/program-service.js';
+import { WorkoutService } from '../../services/workout-service.js';
+import { toast } from '../dom.js';
 
-export async function homeView({ repo }) {
+export async function homeView(ctx) {
+  const { repo } = ctx;
   const programs = (await summarizePrograms(repo)).filter((p) => p.status === 'active');
   const head = h('header', { class: 'page-head' }, h('h1', {}, 'Inicio'),
     h('p', {}, programs.length ? 'Tu programación en curso.' : 'Tu panel de entrenamiento.'));
@@ -12,7 +15,15 @@ export async function homeView({ repo }) {
       h('p', {}, 'Trae tu programación y tus registros desde la app antigua. Los programas nuevos se crearán en la Fase 3.'),
       h('a', { class: 'btn primary', href: '#/ajustes' }, 'Importar mis datos')));
   }
-  return h('div', {}, head, h('div', { class: 'stack' }, programs.map((p) =>
+  const nx = await new WorkoutService(repo, ctx.session.userId).next();
+  const nextCard = nx ? h('section', { class: 'card active' }, h('h2', {}, 'Siguiente entreno'),
+    h('p', {}, `${nx.session.name} · ${nx.program.name} · semana ${nx.weekNumber}`),
+    h('div', { class: 'actions' }, nx.log ? h('a', { class: 'btn primary', href: `#/entrenar/${nx.log.id}` }, 'Continuar')
+      : h('button', { class: 'btn primary', type: 'button', onclick: async () => {
+        try { const r = await new WorkoutService(repo, ctx.session.userId).start({ programId: nx.program.id, weekNumber: nx.weekNumber, sessionId: nx.session.id }); location.hash = `#/entrenar/${r.id}`; }
+        catch (e) { toast(e.message, 'err'); }
+      } }, 'Empezar'), h('a', { class: 'btn', href: '#/entrenar' }, 'Ver semana'))) : null;
+  return h('div', {}, head, nextCard ? h('div', { style: 'margin-bottom:14px' }, nextCard) : null, h('div', { class: 'stack' }, programs.map((p) =>
     h('section', { class: 'card active' },
       h('h2', {}, p.name),
       h('p', { class: 'muted' }, `Semana ${p.currentWeek} de ${p.durationWeeks}`),

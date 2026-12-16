@@ -78,3 +78,19 @@ details.card>summary{cursor:pointer}
 .targets input{padding:8px;border:1.5px solid var(--line);border-radius:var(--r-s);background:var(--surface);color:var(--ink);width:100%;text-align:center}
 
 .fgrid select{padding:9px 10px;border:1.5px solid var(--line);border-radius:var(--r-s);background:var(--surface);color:var(--ink);width:100%;min-height:42px}
+
+/* Registro de entrenos */
+a.card.hist{display:block;text-decoration:none;color:var(--ink)}a.card.hist:hover{background:var(--sand)}
+.sumbar{position:sticky;top:0;z-index:5;padding:10px 14px;border-left:6px solid var(--accent)}
+.exlog h2{font:600 1.1rem var(--f-title)}
+.exlog .last{font-size:.82rem}
+.setgrid-head,.setrow{display:grid;grid-template-columns:30px 1fr 1fr 1fr 40px;gap:6px;align-items:center}
+.setgrid-head{margin-top:10px;font-size:.74rem;color:var(--muted);text-align:center}
+.setgrid{display:flex;flex-direction:column;gap:6px;margin-top:4px}
+.setrow .sn{font-weight:700;text-align:center;color:var(--muted)}
+.setrow input{padding:10px 4px;text-align:center;border:1.5px solid var(--line);border-radius:var(--r-s);background:var(--surface);color:var(--ink);width:100%;min-height:44px}
+.setrow.extra .sn{color:var(--accent-text)}
+.mark{display:inline-flex;align-items:center;justify-content:center;font-weight:700;min-height:36px;border-radius:var(--r-s)}
+.mark.m-in,.mark.m-above{background:var(--accent);color:var(--on-accent)}
+.mark.m-below{background:var(--sand);color:var(--ink)}
+.ex-sum{margin-top:10px}.legend{margin-top:4px}

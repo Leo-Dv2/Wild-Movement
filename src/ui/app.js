@@ -5,13 +5,13 @@ import { homeView } from './views/home.js';
 import { programsView } from './views/programs.js';
 import { settingsView } from './views/settings.js';
 import { libraryView } from './views/library.js';
+import { trainView } from './views/train.js';
 import { placeholderView } from './views/placeholder.js';
 
 const ROUTES = [
   { id: 'inicio', label: 'Inicio', view: homeView },
   { id: 'programas', label: 'Programas', view: programsView },
-  { id: 'entrenar', label: 'Entrenar', view: placeholderView('Entrenar', 'Registra tus series durante la sesión.', 'Fase 5',
-    'Aquí registrarás peso, repeticiones y RIR/RPE comparados con lo planificado, con la menor cantidad de pulsaciones posible.') },
+  { id: 'entrenar', label: 'Entrenar', view: trainView },
   { id: 'estadisticas', label: 'Estadísticas', view: placeholderView('Estadísticas', 'Tu evolución de un vistazo.', 'Fase 6',
     'Volumen por músculo, cargas, 1RM estimado, cumplimiento y marcas personales, con gráficos y filtros.') },
   { id: 'ajustes', label: 'Ajustes', view: settingsView },

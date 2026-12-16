@@ -70,7 +70,8 @@ export const STORES = {
     fields: {
       assignmentId: 'id', programId: 'id', weekId: 'id', sessionId: 'id', athleteId: 'id',
       date: 'string', dateEstimated: 'boolean', revision: 'number', plannedSnapshot: 'object',
-      status: 'enum:completed,partial,skipped', notes: 'string?', exerciseNotes: 'object?',
+      status: 'enum:completed,partial,skipped,in_progress', notes: 'string?', exerciseNotes: 'object?',
+      incidents: 'object?', finishedAt: 'iso?',
     },
     refs: { assignmentId: 'assignments', programId: 'programs', weekId: 'weeks', sessionId: 'sessions', athleteId: 'users' },
     indexes: ['athleteId', 'programId', 'sessionId'],

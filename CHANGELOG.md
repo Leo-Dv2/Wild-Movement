@@ -1,5 +1,20 @@
 # Registro de cambios
 
+## 0.5.0 — Fase 5A: registro de entrenos (2026-12-16)
+**Añadido**
+- **Entrenar**: sesiones de la semana de tu programa activo con su estado (pendiente, en curso, completada, parcial, omitida), selector de programa y semana, e historial de entrenos.
+- **Empezar un entreno** guarda una **foto de lo planificado** (ejercicios, series, objetivos, cargas y la escala RIR/RPE de cada ejercicio). Editar o borrar la programación después no altera el entreno.
+- **Registro de series** con autoguardado al salir de cada campo (kg, repeticiones y esfuerzo en la escala de cada ejercicio, guardada con cada valor). El peso de una serie se copia a las siguientes vacías. Series extra, notas por ejercicio, incidencias y nota de sesión. Se puede cerrar la app y retomar el entreno.
+- **Planificado frente a realizado**: series completadas, repeticiones frente al rango, carga frente al objetivo y esfuerzo frente al objetivo **solo dentro de la misma escala** (RIR y RPE no se mezclan ni se convierten). Resumen por ejercicio y de la sesión, con cumplimiento.
+- Referencia de «**última vez**» de cada ejercicio (une ejercicios fusionados).
+- Corregir cualquier serie, cambiar la fecha, reabrir y eliminar entrenos (con confirmación; borrado lógico). Los entrenos importados del HTML antiguo aparecen marcados como «fecha estimada» y se pueden corregir.
+- **Inicio**: tarjeta «Siguiente entreno».
+- 11 pruebas nuevas (65 en total).
+
+**Modelo de datos**: solo campos opcionales (`workoutLogs.incidents`, `workoutLogs.finishedAt`) y el estado «en curso». Sin migración.
+
+**Pendiente (Fase 5B)**: progresión híbrida con recomendaciones aceptables o rechazables.
+
 ## 0.4.1 — Patrones, equipamiento y escala por ejercicio (2026-12-15)
 **Cambiado**
 - **Patrones de movimiento**: Tracción horizontal, Tracción vertical, Empuje horizontal, Empuje vertical, Bisagra de cadera, Triple flexo-extensión, Aislamiento y Otro. Adaptación de los ejercicios existentes: sentadilla y zancada → Triple flexo-extensión; core → Otro; el resto conserva su categoría (solo cambian los nombres «Tirón» → «Tracción» y «Bisagra» → «Bisagra de cadera»).
