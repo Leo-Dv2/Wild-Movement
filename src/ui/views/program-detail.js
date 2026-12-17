@@ -6,8 +6,9 @@ import { MUSCLES } from '../../domain/muscles.js';
 import { plannedVolume, volumeStatus, blocksError } from '../../domain/program-ops.js';
 import { currentWeek } from '../../domain/schedule.js';
 import { VolumeSettings } from '../../services/volume-settings-service.js';
+import { PROGRESSION_MODELS, DEFAULT_RULES } from '../../domain/progression.js';
 
-const SECTIONS = [['semanas', 'Semanas'], ['bloques', 'Bloques'], ['volumen', 'Volumen'], ['historial', 'Historial']];
+const SECTIONS = [['semanas', 'Semanas'], ['bloques', 'Bloques'], ['volumen', 'Volumen'], ['progresion', 'Progresión'], ['historial', 'Historial']];
 const lastSection = new Map();
 const fmt = (iso) => new Date(iso).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
 
@@ -109,6 +110,21 @@ export async function programDetailView(ctx, programId) {
         h('a', { href: '#/ajustes' }, 'Cambiar objetivos y criterio en Ajustes')));
   };
 
+  // ----- Progresión -----
+  const progressionSection = () => {
+    const r = { ...DEFAULT_RULES, ...(p.progressionRules ?? {}) };
+    const model = h('select', { id: 'pr-model' }, PROGRESSION_MODELS.map(([k, t]) => h('option', { value: k, selected: k === r.model }, t)));
+    const inc = h('input', { id: 'pr-inc', type: 'text', inputmode: 'decimal', value: String(r.incrementKg).replace('.', ',') });
+    const stall = h('input', { id: 'pr-stall', type: 'text', inputmode: 'numeric', value: String(r.stallSessions) });
+    return h('div', { class: 'stack' },
+      h('p', { class: 'hint' }, 'Reglas con las que la app te recomienda cómo progresar al terminar cada entreno. Nunca cambia el programa sin que tú lo aceptes.'),
+      h('div', { class: 'field' }, h('label', { for: 'pr-model' }, 'Modelo de progresión'), model,
+        h('p', { class: 'hint' }, 'Doble progresión: sube la carga al completar todas las series en el máximo del rango con el esfuerzo objetivo. Por peso: sube al completar todas las series dentro del rango. Por repeticiones: nunca propone cambiar la carga.')),
+      h('div', { class: 'field' }, h('label', { for: 'pr-inc' }, 'Incremento de carga (kg)'), inc, h('p', { class: 'hint' }, 'Cada ejercicio puede tener el suyo en la biblioteca.')),
+      h('div', { class: 'field' }, h('label', { for: 'pr-stall' }, 'Sesiones para detectar estancamiento'), stall, h('p', { class: 'hint' }, 'Se avisa si en ese número de sesiones no mejoras ni la carga ni las repeticiones.')),
+      h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => act(ctx, () => ed.setProgressionRules(programId, { model: model.value, incrementKg: inc.value, stallSessions: stall.value }), 'Reglas guardadas.') }, 'Guardar reglas')));
+  };
+
   // ----- Historial -----
   const historySection = async () => {
     const revs = await ed.history(programId);
@@ -117,6 +133,6 @@ export async function programDetailView(ctx, programId) {
         r.changes.length > 1 ? h('details', {}, h('summary', {}, 'Ver cambios'), h('ul', {}, r.changes.map((c) => h('li', {}, c.label)))) : null)));
   };
 
-  const content = section === 'bloques' ? blocksSection() : section === 'volumen' ? volumeSection() : section === 'historial' ? await historySection() : weeksSection();
+  const content = section === 'bloques' ? blocksSection() : section === 'volumen' ? volumeSection() : section === 'progresion' ? progressionSection() : section === 'historial' ? await historySection() : weeksSection();
   return h('div', {}, header, seg, content);
 }

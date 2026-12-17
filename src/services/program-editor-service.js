@@ -5,6 +5,7 @@ import { newId, nowIso } from '../shared/ids.js';
 import { AppError } from '../shared/errors.js';
 import { exerciseKey, toNumber } from '../domain/exercise.js';
 import { convertIntensityText } from '../domain/intensity.js';
+import { validateRules } from '../domain/progression.js';
 import { MUSCLE_IDS } from '../domain/muscles.js';
 
 import {
@@ -173,6 +174,14 @@ export class ProgramEditor {
     if (startDate && !isDate(startDate)) fail('La fecha de inicio no es válida.');
     const next = { ...program, name, startDate: program.isTemplate ? null : (startDate || null), notes: notes?.trim() || null };
     await this._commit(programId, { op: 'program.update', label: 'Datos del programa editados' }, { programs: [next] });
+  }
+
+  /** Reglas de progresión del programa: {model, incrementKg, stallSessions}. */
+  async setProgressionRules(programId, rules) {
+    const err = validateRules(rules); if (err) fail(err);
+    const program = await this.repo.get('programs', programId); if (!program) throw new AppError('NOT_FOUND', 'El programa ya no existe.');
+    const next = { model: rules.model, incrementKg: toNumber(rules.incrementKg), stallSessions: Number(rules.stallSessions) };
+    await this._commit(programId, { op: 'program.rules', label: 'Reglas de progresión editadas' }, { programs: [{ ...program, progressionRules: next }] });
   }
 
   async setProgramStatus(programId, status) {
@@ -380,7 +389,7 @@ export class ProgramEditor {
   }
 
   /** Edita una serie. Si cambia la carga, se copia a las series siguientes que tenían el mismo valor que esta antes. */
-  async updateSet(setId, patch) {
+  async updateSet(setId, patch, { labelSuffix = '' } = {}) {
     const st = await this.repo.get('prescribedSets', setId); if (!st) throw new AppError('NOT_FOUND', 'La serie ya no existe.');
     const { name, wn } = await this._pe(st.prescribedExerciseId); const next = { ...st }; const t = nowIso();
     if ('targetLoadKg' in patch) next.targetLoadKg = optNum(patch.targetLoadKg, 0, 1000, 'La carga');
@@ -399,7 +408,7 @@ export class ProgramEditor {
     const label = 'targetLoadKg' in patch
       ? `Semana ${wn}: «${name}» carga objetivo de la serie ${st.order}${extra ? ` y ${extra} siguiente${extra > 1 ? 's' : ''}` : ''}`
       : `Semana ${wn}: «${name}» serie ${st.order} editada`;
-    await this._commit(st.programId, { op: 'set.update', label }, { prescribedSets: sets });
+    await this._commit(st.programId, { op: 'set.update', label: label + labelSuffix }, { prescribedSets: sets });
   }
 
   /** Escala de intensidad de una sesión: 'RPE', 'RIR' o null (hereda la del programa). Convierte los objetivos si la escala efectiva cambia. */

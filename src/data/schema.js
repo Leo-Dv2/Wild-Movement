@@ -5,7 +5,7 @@
 // Todas las entidades (salvo `meta`) llevan: id, ownerId, createdAt, updatedAt, deletedAt (null = viva).
 // `ownerId` es quien posee el dato; hoy siempre es el usuario local, mañana lo aplicará el backend (RLS).
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2; // v2: almacén `recommendations` (migración aditiva: solo crea el almacén)
 
 const SCALES = 'enum:RPE,RIR';
 
@@ -21,14 +21,14 @@ export const STORES = {
     fields: {
       name: 'string', nameKey: 'string', primaryMuscle: 'string?', secondaryMuscles: 'array?',
       movementPattern: 'string?', equipment: 'string?', type: 'string?', notes: 'string?', videoUrl: 'string?', isCustom: 'boolean',
-      archivedAt: 'iso?', mergedIntoId: 'id?',
+      archivedAt: 'iso?', mergedIntoId: 'id?', loadIncrementKg: 'number?',
     },
     refs: { mergedIntoId: 'exercises' }, indexes: ['nameKey'],
   },
   programs: {
     fields: {
       name: 'string', status: 'enum:draft,active,archived', isTemplate: 'boolean', startDate: 'string?',
-      durationWeeks: 'number', intensityScale: SCALES, coachId: 'id', notes: 'string?', importSource: 'object?',
+      durationWeeks: 'number', intensityScale: SCALES, coachId: 'id', notes: 'string?', importSource: 'object?', progressionRules: 'object?',
     },
     refs: { coachId: 'users' }, indexes: ['coachId'],
   },
@@ -75,6 +75,14 @@ export const STORES = {
     },
     refs: { assignmentId: 'assignments', programId: 'programs', weekId: 'weeks', sessionId: 'sessions', athleteId: 'users' },
     indexes: ['athleteId', 'programId', 'sessionId'],
+  },
+  recommendations: {
+    fields: {
+      programId: 'id', exerciseId: 'id', prescribedExerciseId: 'id', basedOnLogId: 'id',
+      type: 'enum:increase_load,keep_load,add_reps,stall,incomplete_sets', status: 'enum:pending,accepted,rejected,expired',
+      title: 'string', reason: 'string', payload: 'object', resolvedAt: 'iso?',
+    },
+    refs: { programId: 'programs', exerciseId: 'exercises', basedOnLogId: 'workoutLogs' }, indexes: ['programId', 'basedOnLogId', 'exerciseId'],
   },
   setLogs: {
     fields: {

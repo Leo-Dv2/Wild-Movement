@@ -6,6 +6,7 @@ import { toNumber } from '../domain/exercise.js';
 import { currentWeek } from '../domain/schedule.js';
 import { buildSnapshot, compareSession, snapshotScale } from '../domain/workout.js';
 import { ProgramEditor } from './program-editor-service.js';
+import { RecommendationService } from './recommendation-service.js';
 
 const fail = (code, msg) => { throw new AppError(code, msg); };
 const STATUSES = ['completed', 'partial', 'skipped'];
@@ -116,13 +117,20 @@ export class WorkoutService {
     if (!STATUSES.includes(status)) fail('VALIDATION', 'Estado no válido.');
     await this._log(logId);
     await this.repo.update('workoutLogs', logId, { status, finishedAt: nowIso() });
-    return this.detail(logId);
+    const recs = new RecommendationService(this.repo, this.userId);
+    const recommendations = status === 'skipped' ? (await recs.expireForLog(logId), []) : await recs.generateForLog(logId);
+    return { ...(await this.detail(logId)), recommendations };
   }
-  async reopen(logId) { await this._log(logId); return this.repo.update('workoutLogs', logId, { status: 'in_progress', finishedAt: null }); }
+  async reopen(logId) {
+    await this._log(logId);
+    await new RecommendationService(this.repo, this.userId).expireForLog(logId); // los datos pueden cambiar: se recalculan al terminar
+    return this.repo.update('workoutLogs', logId, { status: 'in_progress', finishedAt: null });
+  }
 
   /** Elimina el entreno y sus series (borrado lógico). */
   async remove(logId) {
     const log = await this._log(logId); const t = nowIso();
+    await new RecommendationService(this.repo, this.userId).expireForLog(logId);
     const sets = await this.repo.list('setLogs', { where: { workoutLogId: logId } });
     await this.repo.insertRecords({ workoutLogs: [{ ...log, deletedAt: t, updatedAt: t }], setLogs: sets.map((s) => ({ ...s, deletedAt: t, updatedAt: t })) });
   }

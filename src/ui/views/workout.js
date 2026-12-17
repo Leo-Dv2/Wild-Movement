@@ -3,6 +3,8 @@ import { formDialog } from '../dialogs.js';
 import { WorkoutService, todayStr } from '../../services/workout-service.js';
 import { compareExercise, compareSession, snapshotScale } from '../../domain/workout.js';
 import { STATE_LABEL, fmtDate } from './train.js';
+import { recCard } from './recommendations.js';
+import { RecommendationService } from '../../services/recommendation-service.js';
 
 const num = (n) => (n == null ? '' : String(n).replace('.', ','));
 const MAX_ROWS = 12;
@@ -132,7 +134,7 @@ export async function workoutView(ctx, logId) {
       fields: [{ name: 'status', label: 'Estado', type: 'select', value: c.plannedSets && c.doneSets >= c.plannedSets ? 'completed' : 'partial',
         options: [['completed', 'Completado'], ['partial', 'Parcial'], ['skipped', 'Omitido']] }] });
     if (!v) return;
-    try { await ws.finish(logId, v.status); toast('Entreno guardado.'); window.scrollTo(0, 0); await rerender(); } catch (e) { toast(e.message, 'err'); }
+    try { const r = await ws.finish(logId, v.status); const n = r.recommendations.length; toast(`Entreno guardado.${n ? ` ${n} recomendación${n > 1 ? 'es' : ''} nueva${n > 1 ? 's' : ''}.` : ''}`); window.scrollTo(0, 0); await rerender(); } catch (e) { toast(e.message, 'err'); }
   };
   const act = (fn, msg) => async () => { try { await fn(); if (msg) toast(msg); await rerender(); } catch (e) { toast(e.message, 'err'); } };
   const header = h('header', { class: 'page-head' }, h('a', { class: 'crumb', href: '#/entrenar' }, '← Entrenar'),
@@ -152,9 +154,11 @@ export async function workoutView(ctx, logId) {
   const notes = h('div', { class: 'field' }, h('label', { for: 'wk-notes' }, 'Notas de la sesión'),
     h('textarea', { id: 'wk-notes', onchange: (e) => ws.setNotes(logId, e.target.value).catch((er) => toast(er.message, 'err')) }, log.notes ?? ''));
 
+  const logRecs = await new RecommendationService(ctx.repo, ctx.session.userId).listForLog(logId);
+  const recCards = await Promise.all(logRecs.map((r) => recCard(ctx, r, snap.programName)));
   const cards = snap.exercises?.length ? snap.exercises.map(exerciseCard) : [h('div', { class: 'empty' }, h('h2', {}, 'Esta sesión no tenía ejercicios'))];
   drawSummary();
-  return h('div', {}, header, sumBox, h('div', { class: 'stack' }, cards,
+  return h('div', {}, header, sumBox, recCards.length ? h('div', { class: 'stack', style: 'margin-bottom:14px' }, h('h2', {}, 'Recomendaciones para la próxima vez'), recCards) : null, h('div', { class: 'stack' }, cards,
     h('p', { class: 'hint legend' }, '✓ en el rango de repeticiones · ▲ por encima · ▼ por debajo. El esfuerzo solo se compara con objetivos de su misma escala.'),
     notes), h('div', { style: 'margin-top:16px' }, actions));
 }

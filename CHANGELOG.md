@@ -1,5 +1,19 @@
 # Registro de cambios
 
+## 0.5.1 — Fase 5B: progresión híbrida con recomendaciones (2026-12-17)
+**Añadido**
+- **Recomendaciones al terminar un entreno** (completado o parcial), con reglas locales y sin IA: subir carga, mantener, más repeticiones, estancamiento y series sin completar. Cada una explica su motivo y cita lo que hiciste la vez anterior.
+- **Reglas por programa** (pestaña «Progresión»): modelo (doble progresión, por peso o por repeticiones), incremento de carga (2,5 kg por defecto; cada ejercicio puede tener el suyo en la biblioteca) y sesiones para detectar estancamiento (3 por defecto).
+- El esfuerzo solo se compara con objetivos de su misma escala (RIR con RIR, RPE con RPE).
+- **Aceptar o rechazar**: «Aplicar a la semana siguiente» cambia solo la carga de ese ejercicio en la siguiente semana y misma sesión (respeta las excepciones por serie) y queda en el historial del programa. Las informativas se marcan como «Entendido». Rechazar no se vuelve a proponer con los mismos datos. Nada se modifica sin tu aprobación.
+- Las pendientes se sustituyen al recalcular o al registrar de nuevo el ejercicio, y caducan al reabrir o eliminar el entreno.
+- Pantalla **Recomendaciones** (desde Entrenar e Inicio) con las pendientes y las anteriores.
+- 25 pruebas nuevas (90 en total), incluida la actualización de una base de datos de la versión anterior con datos.
+
+**Modelo de datos / migración**: versión 2 del esquema. Añade el almacén `recommendations` (migración aditiva: solo crea el almacén; no modifica datos existentes) y los campos opcionales `programs.progressionRules` y `exercises.loadIncrementKg`. Las copias de seguridad de versiones anteriores se importan; una copia de la versión 2 no se puede importar en versiones anteriores.
+
+**No incluido (a propósito)**: reglas de adaptación tras subir de carga; se probarán con el uso real.
+
 ## 0.5.0 — Fase 5A: registro de entrenos (2026-12-16)
 **Añadido**
 - **Entrenar**: sesiones de la semana de tu programa activo con su estado (pendiente, en curso, completada, parcial, omitida), selector de programa y semana, e historial de entrenos.

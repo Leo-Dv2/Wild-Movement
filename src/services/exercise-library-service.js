@@ -5,7 +5,7 @@
 //  - Eliminar: solo si no se usa en ningún programa ni registro; si se usa, hay que archivar o fusionar.
 import { newId, nowIso } from '../shared/ids.js';
 import { AppError } from '../shared/errors.js';
-import { exerciseKey } from '../domain/exercise.js';
+import { exerciseKey, toNumber } from '../domain/exercise.js';
 import { MUSCLE_IDS } from '../domain/muscles.js';
 import { PATTERNS, EQUIPMENT, TYPES, idsOf, STARTER_PACK } from '../domain/catalog.js';
 import { duplicatePairs, findSimilar } from '../domain/similarity.js';
@@ -29,12 +29,15 @@ export class ExerciseLibrary {
     const pick = (v, list, label) => { const x = opt(v); if (x && !idsOf(list).includes(x)) fail('VALIDATION', `${label} no válido.`); return x; };
     const videoUrl = opt(data.videoUrl);
     if (videoUrl && (!/^https?:\/\/\S+$/i.test(videoUrl) || videoUrl.length > 300)) fail('VALIDATION', 'El enlace debe empezar por http:// o https://.');
+    let inc = data.loadIncrementKg;
+    if (inc == null || String(inc).trim() === '') inc = null;
+    else { inc = toNumber(inc); if (inc == null || inc < 0.25 || inc > 50) fail('VALIDATION', 'El incremento de carga debe estar entre 0,25 y 50 kg.'); }
     const notes = opt(data.notes);
     if (notes && notes.length > 500) fail('VALIDATION', 'Las observaciones son demasiado largas (máximo 500 caracteres).');
     return {
       name, nameKey: exerciseKey(name), primaryMuscle: primary, secondaryMuscles: secondary,
       movementPattern: pick(data.movementPattern, PATTERNS, 'El patrón de movimiento'),
-      equipment: pick(data.equipment, EQUIPMENT, 'El equipamiento'), type: pick(data.type, TYPES, 'El tipo'), notes, videoUrl,
+      equipment: pick(data.equipment, EQUIPMENT, 'El equipamiento'), type: pick(data.type, TYPES, 'El tipo'), notes, videoUrl, loadIncrementKg: inc,
     };
   }
 

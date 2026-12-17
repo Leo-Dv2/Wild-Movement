@@ -94,3 +94,9 @@ a.card.hist{display:block;text-decoration:none;color:var(--ink)}a.card.hist:hove
 .mark.m-in,.mark.m-above{background:var(--accent);color:var(--on-accent)}
 .mark.m-below{background:var(--sand);color:var(--ink)}
 .ex-sum{margin-top:10px}.legend{margin-top:4px}
+
+/* Recomendaciones */
+.rec{border-left:6px solid var(--line)}
+.rec-increase_load{border-left-color:var(--accent)}.rec-stall,.rec-incomplete_sets{border-left-color:var(--ink)}
+.rec h3{font:600 1.05rem var(--f-title);margin-top:6px}
+a.rec-banner{border-left:6px solid var(--accent)}
