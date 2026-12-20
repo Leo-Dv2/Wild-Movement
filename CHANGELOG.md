@@ -1,5 +1,21 @@
 # Registro de cambios
 
+## 0.6.0 — Sincronización entre dispositivos (Supabase gratuito) (2026-12-20)
+**Añadido**
+- **Sincronización automática** entre móvil y ordenador mediante un proyecto gratuito de Supabase. Sigue siendo «local primero»: la app funciona sin conexión y envía los cambios al recuperarla.
+- Sincroniza al abrir la app, al volver a ella, al recuperar la conexión, unos segundos después de cada cambio y cada 5 minutos, además del botón «Sincronizar ahora». Gana el cambio más reciente de cada registro; los borrados (lógicos) también se propagan. Los cambios recibidos repintan la pantalla sin interrumpir lo que estés escribiendo.
+- **Ajustes → Sincronización**: configuración del proyecto (se guarda en cada dispositivo), cuenta (crear / iniciar / cerrar sesión), **primera unión** con resumen previo (dispositivo principal: subir; otro: sustituir por la nube, con copia de seguridad automática y posibilidad de deshacer), estado, «Diagnóstico» y «Desvincular».
+- `supabase/schema.sql` (tabla, reglas de acceso y función que solo acepta cambios más recientes) y `GUIA-SINCRONIZACION.md`.
+- Acceso a Supabase por su API REST, sin librerías nuevas; renovación automática de la sesión; mensajes de error claros.
+- 19 pruebas nuevas (109 en total), con dos dispositivos simulados y un servidor de Supabase simulado.
+
+**Corregido**
+- Al volver a abrir la app tras importar una copia de otro dispositivo, ya no se crea un usuario local nuevo: se adopta el existente.
+
+**Modelo de datos**: sin cambios ni migración. El estado de sincronización se guarda en `meta`, que no entra en las copias de seguridad ni se sube a la nube.
+
+**Notas**: el service worker no guarda en caché las peticiones a Supabase. La sincronización es personal (una cuenta, tus dispositivos); la parte de entrenador y atleta con permisos por atleta sigue prevista para fases posteriores. No probado contra un proyecto real de Supabase (el entorno de desarrollo no tiene acceso): usa «Diagnóstico» en la primera configuración.
+
 ## 0.5.1 — Fase 5B: progresión híbrida con recomendaciones (2026-12-17)
 **Añadido**
 - **Recomendaciones al terminar un entreno** (completado o parcial), con reglas locales y sin IA: subir carga, mantener, más repeticiones, estancamiento y series sin completar. Cada una explica su motivo y cita lo que hiciste la vez anterior.

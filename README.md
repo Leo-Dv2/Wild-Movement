@@ -7,7 +7,7 @@ Los datos se guardan en el dispositivo (IndexedDB). Funciona offline una vez car
 ```bash
 npm install          # solo para las pruebas (fake-indexeddb)
 npm run serve        # http://localhost:8080
-npm test             # 90 pruebas
+npm test             # 109 pruebas
 ```
 > No abras `index.html` con doble clic (`file://`): los módulos ES y el service worker requieren `http(s)`.
 
@@ -32,6 +32,9 @@ src/data      esquema, repositorio (IndexedDB / memoria), migraciones
 src/auth      sesión local (NO es seguridad; la real llegará con Supabase)
 legacy/       HTML original, sin modificar
 ```
+
+## Sincronización entre dispositivos
+Ver `GUIA-SINCRONIZACION.md` (Supabase gratuito) y `supabase/schema.sql`. La configuración se introduce en Ajustes de cada dispositivo.
 
 ## Cambiar a Supabase en el futuro
 Solo `src/data` conoce el almacenamiento. Bastará una clase que extienda `Repository` e implemente las primitivas `_get`, `_getAll`, `_getByIndex`, `_putMany` y `_replaceAll`.
