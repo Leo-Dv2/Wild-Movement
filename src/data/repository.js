@@ -11,6 +11,11 @@ export class Repository {
   defaultOwnerId = null;
   setOwner(userId) { this.defaultOwnerId = userId; }
 
+  // Aviso de cambios en los datos de entrenamiento (no en `meta`): lo usa la sincronización.
+  _listeners = new Set();
+  onChange(fn) { this._listeners.add(fn); return () => this._listeners.delete(fn); }
+  _emit(type) { for (const f of this._listeners) { try { f(type); } catch { /* un oyente nunca debe romper un guardado */ } } }
+
   // ---- Primitivas a implementar por cada backend (todas atómicas cuando afecten a varios registros) ----
   async init() {}
   async close() {}
@@ -51,6 +56,7 @@ export class Repository {
     };
     this._assert(store, rec);
     await this._putMany([{ store, record: rec }]);
+    this._emit('write');
     return rec;
   }
 
@@ -60,6 +66,7 @@ export class Repository {
     const rec = { ...old, ...patch, id: old.id, ownerId: old.ownerId, createdAt: old.createdAt, updatedAt: nowIso() };
     this._assert(store, rec);
     await this._putMany([{ store, record: rec }]);
+    this._emit('write');
     return rec;
   }
 
@@ -68,12 +75,13 @@ export class Repository {
   restore(store, id) { return this.update(store, id, { deletedAt: null }); }
 
   /** Inserta registros ya completos (con id y metadatos) de varios almacenes en una única operación atómica. */
-  async insertRecords(byStore) {
+  async insertRecords(byStore, { silent = false } = {}) {
     const items = [];
     for (const [store, records] of Object.entries(byStore)) {
       for (const record of records) { this._assert(store, record); items.push({ store, record }); }
     }
     await this._putMany(items);
+    if (!silent) this._emit('write');
     return items.length;
   }
 
@@ -84,7 +92,7 @@ export class Repository {
   }
 
   /** Reemplaza todo el contenido tras validar tipos, ids únicos y referencias. Atómico. */
-  async replaceAll(data) {
+  async replaceAll(data, { silent = false } = {}) {
     const errors = [];
     for (const s of STORE_NAMES) {
       const seen = new Set();
@@ -98,6 +106,7 @@ export class Repository {
     if (errors.length) throw new AppError('INVALID_DATASET', 'El conjunto de datos no es válido', errors);
     const full = Object.fromEntries(STORE_NAMES.map((s) => [s, data[s] ?? []]));
     await this._replaceAll(full);
+    if (!silent) this._emit('replace');
   }
 
   async getMeta(key, fallback = null) { return (await this._get('meta', key))?.value ?? fallback; }

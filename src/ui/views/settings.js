@@ -1,5 +1,6 @@
 import { h, toast, confirmDialog, downloadText, readFile } from '../dom.js';
 import { act } from '../actions.js';
+import { syncCard } from './sync-card.js';
 import { MUSCLES } from '../../domain/muscles.js';
 import { VolumeSettings, SECONDARY_OPTIONS } from '../../services/volume-settings-service.js';
 import { STORE_NAMES } from '../../data/schema.js';
@@ -40,6 +41,8 @@ export async function settingsView(ctx) {
         const ok = await confirmDialog({ title: 'Restaurar objetivos', confirmLabel: 'Restaurar', body: h('p', {}, 'Los objetivos de todos los músculos volverán a los valores por defecto.') });
         if (ok) act(ctx, () => vs.resetTargets(), 'Valores por defecto restaurados.');
       } }, 'Restaurar por defecto')));
+
+  const syncSection = await syncCard(ctx);
 
   // ---- Copia de seguridad ----
   const backupMsg = h('div', { 'aria-live': 'polite' });
@@ -107,6 +110,7 @@ export async function settingsView(ctx) {
       h('section', { class: 'card' }, h('h2', {}, 'Apariencia'),
         h('div', { class: 'field' }, h('label', { for: 'theme' }, 'Tema'), themeSel)),
       volumeCard,
+      syncSection,
       h('section', { class: 'card' }, h('h2', {}, 'Copia de seguridad'),
         h('p', { class: 'hint' }, 'Tus datos viven solo en este dispositivo. Descarga una copia con regularidad.'),
         h('div', { class: 'row', style: 'margin-top:12px' }, exportBtn,

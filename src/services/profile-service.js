@@ -6,6 +6,10 @@ export async function ensureLocalProfile(repo) {
   let userId = await repo.getMeta('localUserId');
   let user = userId ? await repo.get('users', userId) : null;
   if (!user) {
+    const existing = (await repo.list('users')).find((u) => u.roles?.includes('coach'));
+    if (existing) { user = existing; await repo.setMeta('localUserId', existing.id); }
+  }
+  if (!user) {
     userId = newId();
     const t = nowIso();
     const base = { ownerId: userId, createdAt: t, updatedAt: t, deletedAt: null };

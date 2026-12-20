@@ -42,6 +42,16 @@ export function startApp(base) {
     }
     if (moveFocus) { view.focus({ preventScroll: true }); window.scrollTo(0, 0); }
   }
+  // Cambios recibidos de otro dispositivo: se repinta la pantalla, pero nunca mientras se escribe o hay un diálogo abierto
+  let pendingRefresh = false;
+  const tryRefresh = () => {
+    if (!pendingRefresh) return;
+    const a = document.activeElement;
+    if ((a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) || document.querySelector('dialog[open]')) return;
+    pendingRefresh = false; render(false);
+  };
+  base.sync?.subscribe((ev) => { if (ev.type === 'applied') { pendingRefresh = true; tryRefresh(); } });
+  document.addEventListener('focusout', () => setTimeout(tryRefresh, 400));
   window.addEventListener('hashchange', () => render());
   render();
 }

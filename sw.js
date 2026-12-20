@@ -1,5 +1,5 @@
 // Service worker generado por scripts/build-sw.mjs — no editar sw.js a mano: edita esta plantilla.
-const CACHE = 'wm-717c0ae56d';
+const CACHE = 'wm-bce37d8b0c';
 const ASSETS = [
   "./",
   "./index.html",
@@ -52,6 +52,10 @@ const ASSETS = [
   "./src/styles/base.css",
   "./src/styles/editor.css",
   "./src/styles/tokens.css",
+  "./src/sync/engine.js",
+  "./src/sync/manager.js",
+  "./src/sync/storage.js",
+  "./src/sync/supabase.js",
   "./src/ui/actions.js",
   "./src/ui/app.js",
   "./src/ui/chevrons.js",
@@ -68,6 +72,7 @@ const ASSETS = [
   "./src/ui/views/programs.js",
   "./src/ui/views/recommendations.js",
   "./src/ui/views/settings.js",
+  "./src/ui/views/sync-card.js",
   "./src/ui/views/train.js",
   "./src/ui/views/week-editor.js",
   "./src/ui/views/workout.js",
@@ -87,6 +92,7 @@ self.addEventListener('activate', (e) => {
 // Cache primero: la app funciona sin conexión. Los datos del usuario NO pasan por aquí (están en IndexedDB).
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
+  if (new URL(e.request.url).origin !== self.location.origin) return; // sincronización (Supabase): siempre a la red, nunca en caché
   e.respondWith(
     caches.match(e.request, { ignoreSearch: true }).then((hit) => hit ?? fetch(e.request).catch(() =>
       e.request.mode === 'navigate' ? caches.match('./index.html') : Response.error())));
