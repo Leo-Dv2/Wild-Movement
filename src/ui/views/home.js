@@ -27,7 +27,7 @@ export async function homeView(ctx) {
   const nRecs = (await new RecommendationService(repo, ctx.session.userId).listPending()).length;
   const recCard = nRecs ? h('a', { class: 'card hist rec-banner', href: '#/entrenar/recomendaciones', style: 'margin-bottom:14px' }, h('strong', {}, `${nRecs} recomendación${nRecs > 1 ? 'es' : ''} pendiente${nRecs > 1 ? 's' : ''}`), h('p', { class: 'hint' }, 'Revisa lo que te sugiere la app tras tus últimos entrenos.')) : null;
   return h('div', {}, head, nextCard ? h('div', { style: 'margin-bottom:14px' }, nextCard) : null, recCard, h('div', { class: 'stack' }, programs.map((p) =>
-    h('section', { class: 'card active' },
+    h('a', { class: 'card active hist', href: `#/programas/${p.id}`, 'aria-label': `Abrir el programa ${p.name}` },
       h('h2', {}, p.name),
       h('p', { class: 'muted' }, `Semana ${p.currentWeek} de ${p.durationWeeks}`),
       h('div', { style: 'margin-top:12px' }, chevronMeter(p.currentWeek, p.durationWeeks)),

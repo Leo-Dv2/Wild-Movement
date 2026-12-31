@@ -3,7 +3,7 @@
 import { AppError } from '../shared/errors.js';
 import { newId, nowIso } from '../shared/ids.js';
 import { compareExercise } from '../domain/workout.js';
-import { evaluateExercise, performanceOf, describeSets, resolveRules } from '../domain/progression.js';
+import { evaluateExercise, performanceOf, describeSets, resolveRules, isApplicable } from '../domain/progression.js';
 import { ProgramEditor } from './program-editor-service.js';
 
 const fail = (code, msg) => { throw new AppError(code, msg); };
@@ -81,28 +81,52 @@ export class RecommendationService {
   async listForLog(logId) { return this._sort((await this.repo.list('recommendations', { where: { basedOnLogId: logId } })).filter((r) => r.status !== 'expired')); }
   async listResolved(limit = 15) { return this._sort((await this.repo.list('recommendations')).filter((r) => r.status === 'accepted' || r.status === 'rejected')).slice(0, limit); }
 
-  /** Dónde se aplicaría una subida de carga: siguiente semana, misma sesión, mismo ejercicio. */
+  /** Dónde se aplicaría: siguiente semana, misma sesión, mismo ejercicio. `followers`: semanas posteriores que aún tienen la misma carga. */
   async target(rec) {
     const ed = new ProgramEditor(this.repo, this.userId);
     let tree; try { tree = await ed.loadTree(rec.programId); } catch { return { error: 'El programa ya no existe.' }; }
     const { root } = await resolver(this.repo);
+    const sessionOf = (w) => (rec.payload.sessionOrder != null ? w.sessions.find((s) => s.order === rec.payload.sessionOrder) : w.sessions.find((s) => s.name === rec.payload.sessionName));
+    const exerciseOf = (s) => s?.exercises.find((e) => root(e.exerciseId) === root(rec.exerciseId));
     const week = tree.weeks.find((w) => w.number === rec.payload.weekNumber + 1);
     if (!week) return { error: 'No hay una semana siguiente en el programa. Añade una semana o ajusta la carga a mano.' };
-    const session = rec.payload.sessionOrder != null ? week.sessions.find((s) => s.order === rec.payload.sessionOrder) : week.sessions.find((s) => s.name === rec.payload.sessionName);
+    const session = sessionOf(week);
     if (!session) return { error: 'La semana siguiente no tiene esa sesión.' };
-    const pe = session.exercises.find((e) => root(e.exerciseId) === root(rec.exerciseId));
+    const pe = exerciseOf(session);
     if (!pe || !pe.sets.length) return { error: 'La semana siguiente no incluye este ejercicio en esa sesión.' };
-    return { week, session, pe, set: pe.sets[0] };
+    const set = pe.sets[0]; const old = set.targetLoadKg ?? null; const followers = [];
+    for (const w of tree.weeks.filter((x) => x.number > week.number)) {
+      const p2 = exerciseOf(sessionOf(w));
+      if (p2?.sets.length && (p2.sets[0].targetLoadKg ?? null) === old) followers.push({ week: w, set: p2.sets[0] });
+    }
+    return { week, session, pe, set, old, followers };
   }
 
-  async accept(recId) {
+  /** Semanas cuya carga se ajustó al aceptar recomendaciones: Map(semana → nº de ajustes). Sirve para avisar antes de copiar encima. */
+  async appliedWeeks(programId) {
+    const out = new Map();
+    for (const r of await this.repo.list('recommendations', { where: { programId } })) {
+      if (r.status !== 'accepted') continue;
+      for (const w of r.payload?.applied?.weeks ?? []) out.set(w, (out.get(w) ?? 0) + 1);
+    }
+    return out;
+  }
+
+  /** Acepta una recomendación. Las que llevan carga la escriben en la semana siguiente (`scope: 'next'`) o también en las
+   *  siguientes que aún conserven la misma carga (`scope: 'following'`); nunca pisa lo que se haya cambiado a mano. */
+  async accept(recId, { scope = 'next' } = {}) {
     const rec = await this.repo.get('recommendations', recId); if (!rec) fail('NOT_FOUND', 'La recomendación ya no existe.');
     if (rec.status !== 'pending') fail('RESOLVED', 'Esta recomendación ya está resuelta.');
     let applied = null;
-    if (rec.type === 'increase_load') {
+    if (isApplicable(rec)) {
       const t = await this.target(rec); if (t.error) fail('NOT_APPLICABLE', t.error);
-      await new ProgramEditor(this.repo, this.userId).updateSet(t.set.id, { targetLoadKg: rec.payload.toLoadKg }, { labelSuffix: ' · recomendación aceptada' });
-      applied = { weekNumber: t.week.number, sessionName: t.session.name, toLoadKg: rec.payload.toLoadKg };
+      const ed = new ProgramEditor(this.repo, this.userId); const to = rec.payload.toLoadKg; const weeks = [];
+      const apply = async (set, wn) => { await ed.updateSet(set.id, { targetLoadKg: to }, { labelSuffix: ' · recomendación aceptada' }); weeks.push(wn); };
+      if (t.old !== to) {
+        await apply(t.set, t.week.number);
+        if (scope === 'following') for (const f of t.followers) await apply(f.set, f.week.number);
+      }
+      applied = { weekNumber: t.week.number, weeks, toLoadKg: to, scope, unchanged: weeks.length === 0, sessionName: t.session.name };
     }
     return this.repo.update('recommendations', recId, { status: 'accepted', resolvedAt: nowIso(), payload: { ...rec.payload, applied } });
   }

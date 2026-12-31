@@ -1,5 +1,5 @@
 // Service worker generado por scripts/build-sw.mjs — no editar sw.js a mano: edita esta plantilla.
-const CACHE = 'wm-bce37d8b0c';
+const CACHE = 'wm-7be85f053e';
 const ASSETS = [
   "./",
   "./index.html",

@@ -60,21 +60,23 @@ export function formDialog({ title, intro, fields, submitLabel = 'Guardar', vali
 }
 
 /** Elegir semanas de destino. `logs`: Map(semana → nº de entrenos registrados) para avisar. Devuelve number[] o null. */
-export function pickWeeks({ title, intro, total, current, logs = new Map(), confirmLabel = 'Aplicar' }) {
+export function pickWeeks({ title, intro, total, current, logs = new Map(), notes = new Map(), confirmLabel = 'Aplicar' }) {
   return openDialog(title, (dlg, close) => {
     const boxes = [];
     const grid = h('div', { class: 'checks' });
     for (let n = 1; n <= total; n++) {
       if (n === current) continue;
       const cb = h('input', { type: 'checkbox', value: String(n) }); boxes.push(cb);
-      grid.append(h('label', { class: 'check' }, cb, h('span', {}, `Semana ${n}`, logs.get(n) ? ` · ${logs.get(n)} registro(s)` : '')));
+      grid.append(h('label', { class: 'check' }, cb, h('span', {}, `Semana ${n}`, logs.get(n) ? ` · ${logs.get(n)} registro(s)` : '', notes.get(n) ? ` · ${notes.get(n)}` : '')));
+      cb.addEventListener('change', () => { const adj = boxes.filter((b) => b.checked && notes.has(Number(b.value))).map((b) => `S${b.value}`); caution.textContent = adj.length ? `Vas a sustituir semanas con cargas ajustadas por recomendaciones: ${adj.join(', ')}. Se perderán esos ajustes.` : ''; caution.hidden = !adj.length; });
     }
     const warn = h('p', { class: 'hint' }, 'Los entrenos ya registrados no se modifican: conservan lo que se prescribió ese día.');
     const err = h('div', { class: 'msg err', role: 'alert', hidden: true });
+    const caution = h('div', { class: 'msg', role: 'status', hidden: true });
     dlg.append(h('div', { class: 'stack' }, intro ? h('p', {}, intro) : null,
       h('div', { class: 'row' }, h('button', { class: 'btn sm', type: 'button', onclick: () => boxes.forEach((b) => { b.checked = true; }) }, 'Todas'),
         h('button', { class: 'btn sm', type: 'button', onclick: () => boxes.forEach((b) => { b.checked = false; }) }, 'Ninguna')),
-      grid, warn, err,
+      grid, caution, warn, err,
       h('div', { class: 'row', style: 'justify-content:flex-end' },
         h('button', { class: 'btn', type: 'button', onclick: () => dlg.close() }, 'Cancelar'),
         h('button', { class: 'btn primary', type: 'button', onclick: () => {

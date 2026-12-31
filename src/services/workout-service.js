@@ -83,7 +83,7 @@ export class WorkoutService {
 
   // ---------- series ----------
   /** Guarda (o borra, si todo queda vacío) una serie. Idempotente. */
-  async saveSet(logId, prescribedExerciseId, setIndex, { reps, loadKg, intensity }) {
+  async saveSet(logId, prescribedExerciseId, setIndex, { reps, loadKg, intensity, failed }) {
     const log = await this._log(logId);
     const snap = log.plannedSnapshot;
     const ex = (snap.exercises ?? []).find((e) => e.prescribedExerciseId === prescribedExerciseId);
@@ -91,13 +91,15 @@ export class WorkoutService {
     if (!Number.isInteger(setIndex) || setIndex < 1 || setIndex > 30) fail('VALIDATION', 'Número de serie no válido.');
     const r = optNum(reps, 0, 200, 'Las repeticiones', { int: true });
     const kg = optNum(loadKg, 0, 1000, 'La carga');
-    const eff = optNum(intensity, 0, 10, 'El esfuerzo', { half: true });
+    const scale = snapshotScale(snap, ex);
+    const eff = optNum(intensity, 0, scale === 'RIR' ? 20 : 10, `El ${scale}`, { half: true }); // el RIR puede superar 10; el RPE no
     const existing = (await this.repo.list('setLogs', { where: { workoutLogId: logId } })).find((s) => s.prescribedExerciseId === prescribedExerciseId && s.setIndex === setIndex);
-    if (r == null && kg == null && eff == null) { if (existing) await this.repo.softDelete('setLogs', existing.id); return null; }
-    if (existing) return this.repo.update('setLogs', existing.id, { reps: r, loadKg: kg, intensity: eff });
+    const fl = failed === undefined ? !!existing?.failed : failed === true;
+    if (r == null && kg == null && eff == null && !fl) { if (existing) await this.repo.softDelete('setLogs', existing.id); return null; }
+    if (existing) return this.repo.update('setLogs', existing.id, { reps: r, loadKg: kg, intensity: eff, failed: fl });
     return this.repo.create('setLogs', {
       workoutLogId: logId, exerciseId: ex.exerciseId, prescribedExerciseId, setIndex, reps: r, intensity: eff, loadKg: kg,
-      intensityScale: snapshotScale(snap, ex), plannedSnapshot: ex.sets.find((s) => s.index === setIndex) ?? null,
+      intensityScale: scale, plannedSnapshot: ex.sets.find((s) => s.index === setIndex) ?? null, failed: fl,
     });
   }
   removeSet(logId, prescribedExerciseId, setIndex) { return this.saveSet(logId, prescribedExerciseId, setIndex, {}); }
@@ -110,13 +112,17 @@ export class WorkoutService {
     if (t) map[peId] = t; else delete map[peId];
     return this.repo.update('workoutLogs', log.id, { [key]: map });
   }
+  _effort(v) { return optNum(v, 1, 10, 'El esfuerzo de la sesión', { int: true }); }
+  async setSessionEffort(logId, v) { await this._log(logId); return this.repo.update('workoutLogs', logId, { sessionEffort: this._effort(v) }); }
   async setNotes(logId, text) { await this._log(logId); return this.repo.update('workoutLogs', logId, { notes: String(text ?? '').trim().slice(0, 1000) || null }); }
   async setDate(logId, date) { await this._log(logId); this._checkDate(date); return this.repo.update('workoutLogs', logId, { date, dateEstimated: false }); }
 
-  async finish(logId, status) {
+  async finish(logId, status, { sessionEffort } = {}) {
     if (!STATUSES.includes(status)) fail('VALIDATION', 'Estado no válido.');
     await this._log(logId);
-    await this.repo.update('workoutLogs', logId, { status, finishedAt: nowIso() });
+    const patch = { status, finishedAt: nowIso() };
+    if (sessionEffort !== undefined) patch.sessionEffort = this._effort(sessionEffort);
+    await this.repo.update('workoutLogs', logId, patch);
     const recs = new RecommendationService(this.repo, this.userId);
     const recommendations = status === 'skipped' ? (await recs.expireForLog(logId), []) : await recs.generateForLog(logId);
     return { ...(await this.detail(logId)), recommendations };

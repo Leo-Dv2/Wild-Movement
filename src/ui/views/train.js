@@ -25,7 +25,7 @@ async function trainListView(ctx) {
   const historyCards = history.slice(0, 30).map(({ log, comparison }) => h('a', { class: 'card hist', href: `#/entrenar/${log.id}` },
     h('div', { class: 'card-head' }, h('strong', {}, log.plannedSnapshot.sessionName), h('span', { class: `badge ${log.status === 'completed' ? 'on' : ''}` }, STATE_LABEL[log.status])),
     h('p', { class: 'hint' }, `${fmtDate(log.date)}${log.dateEstimated ? ' (fecha estimada)' : ''} · ${log.plannedSnapshot.programName} · semana ${log.plannedSnapshot.weekNumber}`),
-    h('p', { class: 'hint' }, comparison.plannedSets ? `${comparison.doneSets}/${comparison.plannedSets} series · cumplimiento ${comparison.compliance}%${comparison.extraSets ? ` · ${comparison.extraSets} extra` : ''}` : 'Sin series planificadas')));
+    h('p', { class: 'hint' }, comparison.plannedSets ? `${comparison.doneSets}/${comparison.plannedSets} series · cumplimiento ${comparison.compliance}%${comparison.extraSets ? ` · ${comparison.extraSets} extra` : ''}${log.sessionEffort != null ? ` · esfuerzo ${log.sessionEffort}/10` : ''}` : 'Sin series planificadas')));
   const historyBox = h('div', { class: 'stack', style: 'margin-top:28px' }, h('h2', {}, 'Historial'),
     historyCards.length ? historyCards : h('p', { class: 'hint' }, 'Todavía no hay entrenos registrados.'));
 

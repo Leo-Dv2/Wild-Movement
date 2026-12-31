@@ -100,3 +100,9 @@ a.card.hist{display:block;text-decoration:none;color:var(--ink)}a.card.hist:hove
 .rec-increase_load{border-left-color:var(--accent)}.rec-stall,.rec-incomplete_sets{border-left-color:var(--ink)}
 .rec h3{font:600 1.05rem var(--f-title);margin-top:6px}
 a.rec-banner{border-left:6px solid var(--accent)}
+
+/* v0.6.1: serie al fallo y columna extra en el registro */
+.setgrid-head,.setrow{grid-template-columns:30px 1fr 1fr 1fr 40px 40px}
+.failbtn{min-height:44px;border:1.5px solid var(--line);border-radius:var(--r-s);background:var(--surface);color:var(--muted);font:700 .95rem var(--f-title);cursor:pointer}
+.failbtn[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.setrow .sn.rm{min-height:40px;border:0;background:none;color:var(--accent-text);font-weight:700;cursor:pointer;padding:0}

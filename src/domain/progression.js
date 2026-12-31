@@ -4,7 +4,9 @@
 export const PROGRESSION_MODELS = [['double', 'Doble progresión'], ['weight', 'Por peso'], ['reps', 'Por repeticiones']];
 export const DEFAULT_RULES = { model: 'double', incrementKg: 2.5, stallSessions: 3 };
 export const REC_LABEL = { increase_load: 'Subir carga', keep_load: 'Mantener', add_reps: 'Más repeticiones', stall: 'Estancamiento', incomplete_sets: 'Series sin completar' };
-export const ACTIONABLE = ['increase_load'];
+export const ACTIONABLE = ['increase_load', 'keep_load', 'add_reps'];
+/** ¿Se puede aplicar al programa (escribe la carga en la semana siguiente)? Solo si lleva una carga. */
+export const isApplicable = (rec) => ACTIONABLE.includes(rec.type) && rec.payload?.toLoadKg != null;
 
 export const roundLoad = (n) => Math.round(n * 4) / 4;
 const fmt = (n) => String(n).replace('.', ',');
@@ -55,8 +57,8 @@ export function describeSets(rows, scale) {
   const reps = done.map((r) => r.log.reps);
   const base = loads.length === 1 ? `${loads[0] != null ? `${fmt(loads[0])} kg × ` : ''}${reps.join(', ')}`
     : done.map((r) => `${r.log.loadKg != null ? `${fmt(r.log.loadKg)}×` : ''}${r.log.reps}`).join(', ');
-  const eff = done.map((r) => r.log.intensity).filter((x) => x != null);
-  return eff.length ? `${base} (${scale} ${eff.map(fmt).join(', ')})` : base;
+  const eff = done.map((r) => (r.log.failed ? 'fallo' : r.log.intensity != null ? fmt(r.log.intensity) : null)).filter((x) => x != null);
+  return eff.length ? `${base} (${eff.some((e) => e !== 'fallo') ? `${scale} ` : ''}${eff.join(', ')})` : base;
 }
 
 /**
@@ -92,9 +94,10 @@ export function evaluateExercise({ snapEx, comparison, rules, history = [] }) {
     rec('increase_load', `Sube a ${fmt(to)} kg`, `${today}${before} Completaste todas las series${atTop ? ' en el máximo del rango' : ' dentro del rango'} sin pasarte del esfuerzo objetivo. Incremento: +${fmt(rules.incrementKg)} kg.${noEffort}`,
       { fromLoadKg: cur.topLoad, toLoadKg: to, incrementKg: rules.incrementKg });
   };
+  const keepPayload = hasLoad ? { toLoadKg: cur.topLoad, fromLoadKg: cur.topLoad } : {};
   const addReps = () => rec('add_reps', `${loadTxt ? `Mantén ${loadTxt} e i` : 'I'}ntenta una repetición más`,
-    `${today}${before} Estás dentro del rango pero no en el máximo en todas las series.${hasLoad ? '' : ' No hay carga registrada, así que solo se trabaja con repeticiones.'}`);
-  const keep = (extra) => rec('keep_load', loadTxt ? `Mantén ${loadTxt}` : 'Mantén la carga', `${today}${before} ${extra ?? `No subas todavía: ${keepReasons.join('; ')}.`}`);
+    `${today}${before} Estás dentro del rango pero no en el máximo en todas las series.${hasLoad ? '' : ' No hay carga registrada, así que solo se trabaja con repeticiones.'}`, keepPayload);
+  const keep = (extra) => rec('keep_load', loadTxt ? `Mantén ${loadTxt}` : 'Mantén la carga', `${today}${before} ${extra ?? `No subas todavía: ${keepReasons.join('; ')}.`}`, keepPayload);
 
   const { model } = rules;
   if (model === 'weight') {

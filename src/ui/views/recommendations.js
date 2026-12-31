@@ -1,29 +1,39 @@
 import { h } from '../dom.js';
 import { act } from '../actions.js';
 import { RecommendationService } from '../../services/recommendation-service.js';
-import { REC_LABEL, ACTIONABLE } from '../../domain/progression.js';
+import { REC_LABEL, isApplicable } from '../../domain/progression.js';
 
 const STATUS = { pending: 'Pendiente', accepted: 'Aceptada', rejected: 'Rechazada', expired: 'Caducada' };
 
 /** Tarjeta de una recomendación, con sus acciones si está pendiente. Nada cambia en el programa hasta pulsar «Aplicar». */
 export async function recCard(ctx, rec, programName) {
   const rs = new RecommendationService(ctx.repo, ctx.session.userId);
-  const actionable = ACTIONABLE.includes(rec.type);
-  const t = rec.status === 'pending' && actionable ? await rs.target(rec) : null;
+  const applicable = isApplicable(rec);
+  const t = rec.status === 'pending' && applicable ? await rs.target(rec) : null;
+  const to = rec.payload?.toLoadKg, nextWeek = (rec.payload?.weekNumber ?? 0) + 1;
+  const kg = to != null ? `${String(to).replace('.', ',')} kg` : '';
+  const same = t && !t.error && t.old === to;
   const done = rec.payload?.applied;
+  const accept = (scope, msg) => () => act(ctx, () => rs.accept(rec.id, { scope }), msg);
+  let actions = null;
+  if (rec.status === 'pending') {
+    const discard = h('button', { class: 'btn sm', type: 'button', onclick: () => act(ctx, () => rs.reject(rec.id), 'Recomendación descartada.') }, applicable && !same ? 'Rechazar' : 'Descartar');
+    if (!applicable || same) actions = h('div', { class: 'actions' }, h('button', { class: 'btn sm primary', type: 'button', onclick: accept('next', 'Anotado.') }, 'Entendido'), discard);
+    else if (t?.error) actions = h('div', { class: 'actions' }, h('button', { class: 'btn sm primary', type: 'button', disabled: true }, `Aplicar ${kg}`), discard);
+    else actions = h('div', { class: 'actions' },
+      h('button', { class: 'btn sm primary', type: 'button', onclick: accept('next', `${kg} aplicados a la semana ${nextWeek}.`) }, `Aplicar ${kg} a la semana ${nextWeek}`),
+      t.followers.length ? h('button', { class: 'btn sm', type: 'button', onclick: accept('following', `${kg} aplicados a la semana ${nextWeek} y a ${t.followers.length === 1 ? '1 más' : `${t.followers.length} más`}.`) }, `…y a la${t.followers.length > 1 ? 's semanas' : ' semana'} ${t.followers.map((f) => f.week.number).join(', ')}`) : null, discard);
+  }
   return h('section', { class: `card rec rec-${rec.type}` },
     h('div', { class: 'card-head' }, h('strong', {}, rec.payload.exerciseName ?? 'Ejercicio'),
       h('span', { class: `badge ${rec.status === 'pending' ? 'on' : ''}` }, rec.status === 'pending' ? REC_LABEL[rec.type] : `${REC_LABEL[rec.type]} · ${STATUS[rec.status]}`)),
     h('h3', {}, rec.title),
     h('p', { class: 'hint' }, rec.reason),
     h('p', { class: 'hint' }, [programName, `semana ${rec.payload.weekNumber}`, rec.payload.sessionName].filter(Boolean).join(' · ')),
-    done ? h('p', { class: 'hint' }, `Aplicada: ${done.toLoadKg} kg en la semana ${done.weekNumber} (${done.sessionName}).`) : null,
+    done ? h('p', { class: 'hint' }, done.unchanged ? 'La semana siguiente ya tenía esa carga: no se cambió nada.' : `Aplicada: ${kg} en la${done.weeks.length > 1 ? 's semanas' : ' semana'} ${done.weeks.join(', ')} (${done.sessionName}).`) : null,
     t?.error ? h('p', { class: 'msg' }, `No se puede aplicar: ${t.error}`) : null,
-    rec.status === 'pending' ? h('div', { class: 'actions' },
-      h('button', { class: 'btn sm primary', type: 'button', disabled: !!t?.error,
-        onclick: () => act(ctx, () => rs.accept(rec.id), actionable ? `Carga de ${rec.payload.toLoadKg} kg aplicada a la semana ${rec.payload.weekNumber + 1}.` : 'Anotado.') },
-      actionable ? `Aplicar a la semana ${rec.payload.weekNumber + 1}` : 'Entendido'),
-      h('button', { class: 'btn sm', type: 'button', onclick: () => act(ctx, () => rs.reject(rec.id), 'Recomendación descartada.') }, actionable ? 'Rechazar' : 'Descartar')) : null);
+    same ? h('p', { class: 'hint' }, `La semana ${nextWeek} ya tiene esa carga.`) : null,
+    actions);
 }
 
 export async function recommendationsView(ctx) {

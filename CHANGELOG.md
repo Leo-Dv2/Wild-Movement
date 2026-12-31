@@ -1,5 +1,21 @@
 # Registro de cambios
 
+## 0.6.1 — Recomendaciones que siguen lo realizado y mejoras del registro (2026-12-29)
+**Añadido**
+- **El plan sigue lo realizado:** aceptar «Mantén X kg» o «Intenta una repetición más» también escribe la carga usada en la semana siguiente (si ya tenía esa carga, no se cambia nada ni se ensucia el historial).
+- **Alcance al aceptar:** «Aplicar X kg a la semana N» o también «…y a las semanas siguientes» que aún conserven la misma carga (nunca pisa lo cambiado a mano).
+- **Registro:** botón «Usar kg planificados» que rellena los kg de las series vacías; marca **F (fallo)** por serie (cuenta como esfuerzo máximo, impide recomendar subir carga y se explica en la recomendación); **RIR hasta 20** (el RPE sigue en 0–10); al terminar el entreno se pregunta **cuánto ha costado de 1 a 10** (opcional, se puede corregir después y se ve en el historial).
+- **Copiar semanas:** el diálogo marca las semanas «ajustadas por recomendación» y avisa antes de sustituirlas.
+- **Inicio:** al tocar un programa se abre igual que desde Programas.
+
+**Corregido**
+- En el móvil no se podía escribir el guion de un rango («2-3») en el objetivo RIR/RPE de la programación: ahora usa teclado de texto.
+- Las series extra del registro ocupaban una fila de más en la cuadrícula.
+
+**Modelo de datos**: solo campos opcionales (`setLogs.failed`, `workoutLogs.sessionEffort`). Sin migración.
+
+**Pendiente (v0.7.0)**: trabajo por tiempo. Objetivos de volumen por atleta: fase de atletas.
+
 ## 0.6.0 — Sincronización entre dispositivos (Supabase gratuito) (2026-12-20)
 **Añadido**
 - **Sincronización automática** entre móvil y ordenador mediante un proyecto gratuito de Supabase. Sigue siendo «local primero»: la app funciona sin conexión y envía los cambios al recuperarla.

@@ -3,6 +3,7 @@ import { act } from '../actions.js';
 import { pickWeeks, pickExercise } from '../dialogs.js';
 import { editorFor } from '../program-actions.js';
 import { ExerciseLibrary } from '../../services/exercise-library-service.js';
+import { RecommendationService } from '../../services/recommendation-service.js';
 import { muscleLabel } from '../../domain/muscles.js';
 import { weekStartDate } from '../../domain/schedule.js';
 import { convertIntensityText } from '../../domain/intensity.js';
@@ -21,6 +22,7 @@ export async function weekEditorView(ctx, programId, weekNumber) {
   if (!week) return h('div', {}, back, h('div', { class: 'msg err' }, `La semana ${weekNumber} no existe en este programa.`));
   const block = tree.blocks.find((b) => b.id === week.blockId);
   const logs = await ed.logsPerWeek(programId);
+  const notes = new Map([...(await new RecommendationService(ctx.repo, ctx.session.userId).appliedWeeks(programId)).keys()].map((w) => [w, 'ajustada por recomendación']));
   const go = (n) => { location.hash = `#/programas/${programId}/semana/${n}`; };
   const date = p.startDate && !p.isTemplate ? weekStartDate(p.startDate, weekNumber).split('-').reverse().slice(0, 2).join('/') : null;
   const run = (fn, ok) => act(ctx, fn, ok);
@@ -36,7 +38,7 @@ export async function weekEditorView(ctx, programId, weekNumber) {
       Array.from({ length: total }, (_, i) => h('option', { value: String(i + 1), selected: i + 1 === weekNumber }, `Semana ${i + 1}`))),
     h('button', { class: 'btn sm', type: 'button', disabled: weekNumber >= total, onclick: () => go(weekNumber + 1) }, 'Siguiente ›'),
     h('button', { class: 'btn sm', type: 'button', onclick: async () => {
-      const sel = await pickWeeks({ title: `Copiar la semana ${weekNumber}`, total, current: weekNumber, logs, confirmLabel: 'Copiar',
+      const sel = await pickWeeks({ title: `Copiar la semana ${weekNumber}`, total, current: weekNumber, logs, notes, confirmLabel: 'Copiar',
         intro: 'El contenido de las semanas elegidas se sustituirá por el de esta.' });
       if (sel) run(() => ed.copyWeekTo(programId, weekNumber, sel), 'Semana copiada.');
     } }, 'Copiar semana a…'));
@@ -98,7 +100,7 @@ export async function weekEditorView(ctx, programId, weekNumber) {
       h('div', { class: 'fgrid' },
         field('Reps mín.', e.repMin, (v) => run(() => ed.updateExercise(e.id, { repMin: v })), { aria: `Repeticiones mínimas de ${name}` }),
         field('Reps máx.', e.repMax, (v) => run(() => ed.updateExercise(e.id, { repMax: v })), { aria: `Repeticiones máximas de ${name}` }),
-        field(`${scale} obj.`, e.targetRpe, (v) => run(() => ed.updateExercise(e.id, { targetRpe: v })), { mode: 'decimal', ph: scale === 'RIR' ? '2-3' : '7-8', aria: `${scale} objetivo de ${name}` }),
+        field(`${scale} obj.`, e.targetRpe, (v) => run(() => ed.updateExercise(e.id, { targetRpe: v })), { mode: 'text', ph: scale === 'RIR' ? '2-3' : '7-8', aria: `${scale} objetivo de ${name}` }), // teclado de texto: permite escribir el guion de un rango
         field('Carga (kg)', e.sets[0]?.targetLoadKg, (v) => e.sets[0] && run(() => ed.updateSet(e.sets[0].id, { targetLoadKg: v })), { mode: 'decimal', ph: '—', aria: `Carga objetivo de ${name}` }),
         h('label', {}, 'Escala', h('select', { 'aria-label': `Escala de esfuerzo de ${name}`, onchange: (ev) => changeExerciseScale(e, ev.target.value || null, sessionScale, name) },
           h('option', { value: '', selected: !e.intensityScale }, `Heredar (${sessionScale})`),
@@ -129,7 +131,7 @@ export async function weekEditorView(ctx, programId, weekNumber) {
         const r = await pickExercise(await new ExerciseLibrary(ctx.repo, ctx.session.userId).pickerList()); if (r) run(() => ed.addExercise(s.id, r), 'Ejercicio añadido.');
       } }, '+ Ejercicio'),
       h('button', { class: 'btn sm', type: 'button', onclick: async () => {
-        const sel = await pickWeeks({ title: `Aplicar «${s.name}» a otras semanas`, total, current: weekNumber, logs, confirmLabel: 'Aplicar',
+        const sel = await pickWeeks({ title: `Aplicar «${s.name}» a otras semanas`, total, current: weekNumber, logs, notes, confirmLabel: 'Aplicar',
           intro: 'En cada semana elegida se sustituirá la sesión que ocupe esta misma posición.' });
         if (sel) run(() => ed.applySessionToWeeks(s.id, sel), 'Sesión aplicada.');
       } }, 'Aplicar a otras semanas…'),

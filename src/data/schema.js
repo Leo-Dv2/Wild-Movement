@@ -71,7 +71,7 @@ export const STORES = {
       assignmentId: 'id', programId: 'id', weekId: 'id', sessionId: 'id', athleteId: 'id',
       date: 'string', dateEstimated: 'boolean', revision: 'number', plannedSnapshot: 'object',
       status: 'enum:completed,partial,skipped,in_progress', notes: 'string?', exerciseNotes: 'object?',
-      incidents: 'object?', finishedAt: 'iso?',
+      incidents: 'object?', finishedAt: 'iso?', sessionEffort: 'number?',
     },
     refs: { assignmentId: 'assignments', programId: 'programs', weekId: 'weeks', sessionId: 'sessions', athleteId: 'users' },
     indexes: ['athleteId', 'programId', 'sessionId'],
@@ -88,7 +88,7 @@ export const STORES = {
     fields: {
       workoutLogId: 'id', exerciseId: 'id', prescribedExerciseId: 'id', setIndex: 'number',
       reps: 'number?', intensity: 'number?', intensityScale: SCALES, loadKg: 'number?',
-      plannedSnapshot: 'object?', notes: 'string?',
+      plannedSnapshot: 'object?', notes: 'string?', failed: 'boolean?',
     },
     refs: { workoutLogId: 'workoutLogs', exerciseId: 'exercises' }, indexes: ['workoutLogId', 'exerciseId'],
   },

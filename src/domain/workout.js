@@ -30,7 +30,8 @@ export function compareSet(plannedSet, snapEx, scale, log) {
   if (log?.loadKg != null && target != null) loadStatus = log.loadKg < target ? 'below' : log.loadKg > target ? 'above' : 'on';
   let effortStatus = null;
   const [a, b] = parseRepRange(plannedSet?.targetRpe ?? snapEx.targetRpe);
-  if (log?.intensity != null && a != null) {
+  if (log?.failed) effortStatus = 'harder'; // fallo = esfuerzo máximo (RIR 0 / RPE 10), sin necesidad de anotar el valor
+  else if (log?.intensity != null && a != null) {
     if (log.intensityScale !== scale) effortStatus = 'mismatch'; // distinta escala: no se compara
     else if (scale === 'RIR') effortStatus = log.intensity < a ? 'harder' : log.intensity > b ? 'easier' : 'on';
     else effortStatus = log.intensity > b ? 'harder' : log.intensity < a ? 'easier' : 'on';
@@ -55,7 +56,7 @@ export function compareExercise(snapEx, snap, setLogs) {
   return {
     scale, rows, plannedSets: snapEx.sets.length, doneSets: rows.filter((r) => !r.extra && r.done).length, extraSets: rows.filter((r) => r.extra && r.done).length,
     inRange: count('repStatus', 'in'), belowRange: count('repStatus', 'below'), aboveRange: count('repStatus', 'above'),
-    harder: count('effortStatus', 'harder'), easier: count('effortStatus', 'easier'), onTarget: count('effortStatus', 'on'),
+    failedSets: rows.filter((r) => r.log?.failed).length, harder: count('effortStatus', 'harder'), easier: count('effortStatus', 'easier'), onTarget: count('effortStatus', 'on'),
     loadBelow: count('loadStatus', 'below'), loadAbove: count('loadStatus', 'above'), tonnage,
   };
 }
